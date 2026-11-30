@@ -1366,9 +1366,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <button
             type="button"
             onClick={() => openNewIngredient()}
-            className="inline-flex items-center justify-center gap-1.5 h-11 px-4 text-sm font-semibold text-white bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:text-[#042419] dark:hover:bg-[#34D399] rounded-lg shadow-2xs transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 h-11 px-3 text-xs font-semibold text-white bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:text-[#042419] dark:hover:bg-[#34D399] rounded-lg shadow-2xs transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4 shrink-0" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{t.inventory.addIngredient}</span>
           </button>
         </div>
@@ -1576,7 +1576,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={() => setQuickRegisterOpen(true)}
-              className="h-11 inline-flex items-center justify-center px-3.5 text-xs font-semibold text-white bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:text-[#042419] dark:hover:bg-[#34D399] rounded-lg transition-all active:scale-[0.97] whitespace-nowrap"
+              className="h-11 inline-flex items-center justify-center px-3 text-xs font-semibold text-white bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:text-[#042419] dark:hover:bg-[#34D399] rounded-lg transition-all active:scale-[0.97] whitespace-nowrap"
             >
               {isKm ? '+ ចុះឈ្មោះផលិតផល' : '+ Register Product'}
             </button>
@@ -1585,7 +1585,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               onClick={() =>
                 openNewIngredient(unknownStockBarcode.code, unknownStockBarcode.prefill?.name)
               }
-              className="h-11 inline-flex items-center justify-center px-3.5 text-xs font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/80 dark:hover:bg-[#065F46] rounded-lg transition-all active:scale-[0.97] whitespace-nowrap"
+              className="h-11 inline-flex items-center justify-center px-3 text-xs font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/80 dark:hover:bg-[#065F46] rounded-lg transition-all active:scale-[0.97] whitespace-nowrap"
             >
               {isKm ? '+ បន្ថែមវត្ថុធាតុដើម' : '+ Add Ingredient'}
             </button>
@@ -2681,7 +2681,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     type="button"
                     disabled={!ingName.trim() || Boolean(ingDuplicateGuard)}
                     onClick={() => void submitIngredient('add_another')}
-                    className="h-12 px-4 inline-flex items-center justify-center text-sm font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/70 dark:hover:bg-[#065F46] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-all active:scale-[0.97] whitespace-nowrap"
+                    className="h-11 px-3 inline-flex items-center justify-center text-xs font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/70 dark:hover:bg-[#065F46] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-all active:scale-[0.97] whitespace-nowrap"
                   >
                     {isKm ? '+ រក្សាទុក និងបន្ថែមទៀត' : '+ Save & Add Another'}
                   </button>

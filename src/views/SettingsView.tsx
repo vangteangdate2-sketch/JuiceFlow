@@ -893,9 +893,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="submit"
               disabled={!newMember.trim() || familyMembers.length >= 10}
-              className={OUTLINE_BTN_CLASS}
+              className="h-11 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold border border-slate-200/80 dark:border-emerald-950/70 bg-white dark:bg-[#15221c] text-slate-700 dark:text-[#D5DFDA] hover:bg-slate-50 dark:hover:bg-[#1b2b24] hover:text-slate-950 dark:hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5 shrink-0" />
               <span>{t.common.add}</span>
             </button>
           </form>
@@ -1104,9 +1104,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleAddPreset}
                 disabled={!newPresetInput.trim()}
-                className={OUTLINE_BTN_CLASS}
+                className="h-11 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold border border-slate-200/80 dark:border-emerald-950/70 bg-white dark:bg-[#15221c] text-slate-700 dark:text-[#D5DFDA] hover:bg-slate-50 dark:hover:bg-[#1b2b24] hover:text-slate-950 dark:hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.common.add}</span>
               </button>
             </div>

@@ -3062,9 +3062,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             <button
                               type="button"
                               onClick={() => addVariant()}
-                              className="h-11 px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C43] dark:text-[#34D399] bg-emerald-50/70 dark:bg-[#064E3B]/50 border border-emerald-200 dark:border-[#10B981]/40 hover:bg-emerald-100/70 dark:hover:bg-[#064E3B] rounded-lg transition-colors whitespace-nowrap"
+                              className="h-11 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C43] dark:text-[#34D399] bg-emerald-50/70 dark:bg-[#064E3B]/50 border border-emerald-200 dark:border-[#10B981]/40 hover:bg-emerald-100/70 dark:hover:bg-[#064E3B] rounded-lg transition-colors whitespace-nowrap"
                             >
-                              <Plus className="w-4 h-4" />
+                              <Plus className="w-3.5 h-3.5 shrink-0" />
                               {isKm ? 'បន្ថែមទំហំ' : 'Add Size'}
                             </button>
 
@@ -3072,7 +3072,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => addVariant('Large', 'ធំ (L)', 4000)}
-                                className="h-11 px-3 text-xs font-medium text-stone-600 dark:text-[#D5DFDA] hover:text-[#0F5C43] dark:hover:text-[#34D399] hover:bg-stone-100 dark:hover:bg-[#18251F] rounded-lg transition-colors whitespace-nowrap"
+                                className="h-11 px-2.5 text-xs font-medium text-stone-600 dark:text-[#D5DFDA] hover:text-[#0F5C43] dark:hover:text-[#34D399] hover:bg-stone-100 dark:hover:bg-[#18251F] rounded-lg transition-colors whitespace-nowrap"
                               >
                                 + {isKm ? 'បន្ថែមទំហំ Large' : 'Quick Add Large'}
                               </button>
@@ -3231,9 +3231,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                                   ? addVariantRecipeRow(activeVariantRecipeIdx)
                                   : addRecipeRow()
                               }
-                              className="h-11 px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/70 dark:hover:bg-[#065F46] disabled:opacity-45 rounded-lg transition-colors whitespace-nowrap"
+                              className="h-11 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/70 dark:hover:bg-[#065F46] disabled:opacity-45 rounded-lg transition-colors whitespace-nowrap"
                             >
-                              <Plus className="w-4 h-4" />
+                              <Plus className="w-3.5 h-3.5 shrink-0" />
                               {t.products.addIngredientRow}
                             </button>
                           </div>
@@ -3285,9 +3285,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                                     ? addVariantRecipeRow(activeVariantRecipeIdx)
                                     : addRecipeRow()
                                 }
-                                className="h-11 px-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:text-[#042419] dark:hover:bg-[#34D399] rounded-lg transition-colors"
+                                className="h-11 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:text-[#042419] dark:hover:bg-[#34D399] rounded-lg transition-colors"
                               >
-                                <Plus className="w-4 h-4" />
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
                                 {isKm ? 'បន្ថែមវត្ថុធាតុដើមដំបូង' : 'Add First Ingredient'}
                               </button>
                             ) : (
@@ -3861,9 +3861,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                         type="button"
                         disabled={saving || barcodeConflicts.length > 0 || Boolean(duplicateGuard)}
                         onClick={() => void handleSaveProduct('add_another')}
-                        className="h-12 px-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/80 dark:hover:bg-[#065F46] disabled:opacity-45 rounded-lg transition-all duration-150 active:scale-[0.97] whitespace-nowrap"
+                        className="h-11 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C43] dark:text-[#6EE7B7] bg-emerald-50/80 dark:bg-[#064E3B] border border-emerald-200 dark:border-[#10B981]/50 hover:bg-emerald-100/80 dark:hover:bg-[#065F46] disabled:opacity-45 rounded-lg transition-all duration-150 active:scale-[0.97] whitespace-nowrap"
                       >
-                        <Plus className="w-4 h-4 shrink-0" />
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
                         <span>{isKm ? 'រក្សាទុក និងបន្ថែមទៀត' : 'Save & Add Another'}</span>
                       </button>
                     )}

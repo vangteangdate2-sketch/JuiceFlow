@@ -497,9 +497,9 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
                 <button
                   type="button"
                   onClick={() => navigate('sales')}
-                  className="inline-flex items-center justify-center gap-1.5 h-11 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-white dark:text-[#042419] bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:hover:bg-[#34D399] rounded-lg transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 h-11 px-3 text-xs font-semibold text-white dark:text-[#042419] bg-[#0F5C43] hover:bg-[#0B4734] dark:bg-[#10B981] dark:hover:bg-[#34D399] rounded-lg transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0"
                 >
-                  <Plus className="w-4 h-4 shrink-0" />
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">{t.dashboard.newSale}</span>
                   <span className="sm:hidden">{isKm ? 'លក់' : 'POS'}</span>
                 </button>

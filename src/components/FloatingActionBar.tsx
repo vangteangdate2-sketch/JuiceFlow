@@ -48,9 +48,9 @@ export const FloatingActionBar: React.FC<FloatingActionBarProps> = ({
         onClick={onAction}
         aria-label={ariaLabel || label}
         title={ariaLabel || label}
-        className="pointer-events-auto w-12 h-12 inline-flex items-center justify-center rounded-full bg-[#0F5C43] hover:bg-[#0B4734] text-white dark:bg-[#10B981] dark:hover:bg-[#34D399] dark:text-[#042419] shadow-lg shadow-emerald-950/20 dark:shadow-black/40 transition-all duration-150 ease-out pos-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B120E]"
+        className="pointer-events-auto w-11 h-11 inline-flex items-center justify-center rounded-full bg-[#0F5C43] hover:bg-[#0B4734] text-white dark:bg-[#10B981] dark:hover:bg-[#34D399] dark:text-[#042419] shadow-md shadow-emerald-950/15 dark:shadow-black/35 transition-all duration-150 ease-out pos-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B120E]"
       >
-        <Plus className="w-5 h-5 shrink-0 stroke-[2.5]" />
+        <Plus className="w-4 h-4 shrink-0 stroke-[2.25]" />
       </button>
     </div>
   );
