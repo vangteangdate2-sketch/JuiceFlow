@@ -1298,8 +1298,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       >
         {/* Add Category Inline Form */}
         <form onSubmit={handleAddCategory} className="p-5 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-            <div className="sm:col-span-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="flex-1 min-w-0">
               <input
                 type="text"
                 value={newCategoryName}
@@ -1308,7 +1308,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:w-36 shrink-0">
               <select
                 value={newCategoryScope}
                 onChange={(e) => setNewCategoryScope(e.target.value as CategoryScope)}
@@ -1320,7 +1320,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <option value="both">{isKm ? 'ទាំងពីរ' : 'Both'}</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:w-40 shrink-0">
               <CategoryColorPickerDropdown
                 value={newCategoryColor}
                 onChange={setNewCategoryColor}
@@ -1328,13 +1328,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 disabled={catBusy}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="shrink-0">
               <button
                 type="submit"
                 disabled={!newCategoryName.trim() || catBusy}
-                className={`${OUTLINE_BTN_CLASS} w-full`}
+                className="w-full sm:w-auto h-11 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold border border-slate-200/80 dark:border-emerald-950/70 bg-white dark:bg-[#15221c] text-slate-700 dark:text-[#D5DFDA] hover:bg-slate-50 dark:hover:bg-[#1b2b24] hover:text-slate-950 dark:hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>{t.common.add}</span>
               </button>
             </div>
