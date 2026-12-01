@@ -97,7 +97,7 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
   const { settings, setActiveOperator } = useStore();
   const { lang, setLang, isKm, t } = useLanguage();
   const { isDark, toggleTheme } = useTheme();
-  const { showHints, toggleShowHints, areQuestionHintsVisible } = useHints();
+  const { showHints, toggleShowHints, hideHintsOutsideSettings } = useHints();
   const familyMembers =
     Array.isArray(settings?.familyMembers) && settings.familyMembers.length > 0
       ? settings.familyMembers
@@ -386,8 +386,8 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {/* Global Show Hints Switch (only shown when ? hints are enabled in Settings) */}
-              {areQuestionHintsVisible && (
+              {/* Global Show Hints Switch (shown only when Helper Hints is toggled on in Settings) */}
+              {!hideHintsOutsideSettings && (
                 <button
                   type="button"
                   role="switch"
