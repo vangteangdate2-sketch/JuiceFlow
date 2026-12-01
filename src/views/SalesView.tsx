@@ -84,6 +84,274 @@ interface CartEntry {
   quantity: number;
 }
 
+interface PosPickerOption {
+  optionKey: string;
+  variantId?: string;
+  packId?: string;
+  title: string;
+  priceKhr: number;
+  unitsPerPack: number;
+  canAddOne: (pending: Record<string, number>) => boolean;
+  getSubtitle: (
+    pending: Record<string, number>,
+    canIncrement: boolean
+  ) => { text: string; isWarning?: boolean };
+}
+
+interface PosOptionPickerModalProps {
+  title: string;
+  subtitle: string;
+  options: PosPickerOption[];
+  usdRate: number;
+  isKm: boolean;
+  labels: {
+    confirmAdd: string;
+    clear: string;
+    cancel: string;
+    addVerb: string;
+    itemSingular: string;
+    itemPlural: string;
+    close: string;
+  };
+  onConfirm: (selections: Array<{ option: PosPickerOption; quantity: number }>) => void;
+  onClose: () => void;
+}
+
+const PosOptionPickerModal: React.FC<PosOptionPickerModalProps> = ({
+  title,
+  subtitle,
+  options,
+  usdRate,
+  isKm,
+  labels,
+  onConfirm,
+  onClose,
+}) => {
+  const [pendingSelections, setPendingSelections] = useState<Record<string, number>>({});
+
+  const summary = useMemo(() => {
+    let totalItems = 0;
+    let totalKhr = 0;
+    for (const opt of options) {
+      const qty = pendingSelections[opt.optionKey] || 0;
+      if (qty > 0) {
+        totalItems += qty;
+        totalKhr += opt.priceKhr * qty;
+      }
+    }
+    return { totalItems, totalKhr };
+  }, [options, pendingSelections]);
+
+  const handleIncrement = (opt: PosPickerOption) => {
+    setPendingSelections((prev) => {
+      if (!opt.canAddOne(prev)) return prev;
+      return {
+        ...prev,
+        [opt.optionKey]: (prev[opt.optionKey] || 0) + 1,
+      };
+    });
+  };
+
+  const handleDecrement = (optionKey: string) => {
+    setPendingSelections((prev) => {
+      const current = prev[optionKey] || 0;
+      if (current <= 1) {
+        const next = { ...prev };
+        delete next[optionKey];
+        return next;
+      }
+      return {
+        ...prev,
+        [optionKey]: current - 1,
+      };
+    });
+  };
+
+  const handleConfirm = () => {
+    const selected = options
+      .map((option) => ({ option, quantity: pendingSelections[option.optionKey] || 0 }))
+      .filter((entry) => entry.quantity > 0);
+    if (selected.length === 0) return;
+    onConfirm(selected);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === 'Enter' && summary.totalItems > 0) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        const actionAttr = activeEl?.getAttribute('data-picker-action');
+        if (actionAttr === 'cancel' || actionAttr === 'clear' || actionAttr === 'close' || actionAttr === 'dec') {
+          return;
+        }
+        e.preventDefault();
+        handleConfirm();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  });
+
+  const usdSummary = summary.totalItems > 0 ? formatUsdRef(summary.totalKhr, usdRate) : '';
+
+  return (
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-sm transition-opacity duration-200 animate-backdrop"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="w-full max-w-md max-h-[85vh] flex flex-col bg-white dark:bg-[#111916] border border-slate-200/80 dark:border-emerald-950/60 rounded-2xl overflow-hidden shadow-2xl animate-modal"
+        >
+          {/* Header */}
+          <div className="px-5 py-4 border-b border-stone-200/80 dark:border-[#24352C] flex items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0">
+              <h3 className="font-display text-base font-bold text-stone-900 dark:text-[#F1F5F3] truncate">
+                {title}
+              </h3>
+              <p className="text-xs text-stone-500 dark:text-[#94A39B] mt-0.5">{subtitle}</p>
+            </div>
+            <button
+              type="button"
+              data-picker-action="close"
+              onClick={onClose}
+              aria-label={labels.close}
+              className="w-11 h-11 inline-flex items-center justify-center rounded-xl text-stone-500 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3] hover:bg-stone-100 dark:hover:bg-[#1F3028] transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Multi-Tap Option Rows */}
+          <div className="p-4 space-y-2.5 overflow-y-auto flex-1">
+            {options.map((opt) => {
+              const pendingQty = pendingSelections[opt.optionKey] || 0;
+              const isSelected = pendingQty > 0;
+              const canIncrement = opt.canAddOne(pendingSelections);
+              const sub = opt.getSubtitle(pendingSelections, canIncrement);
+
+              return (
+                <div
+                  key={opt.optionKey}
+                  className={`rounded-xl border transition-all duration-150 flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'border-[#0D5C3E] dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 ring-1 ring-[#0D5C3E]/15 dark:ring-emerald-500/20'
+                      : 'border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] hover:border-[#0D5C3E]/60 dark:hover:border-emerald-500/60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={!canIncrement}
+                    onClick={() => handleIncrement(opt)}
+                    className="flex-1 min-w-0 min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left rounded-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+                        {opt.title}
+                      </div>
+                      {sub.text && (
+                        <div
+                          className={`text-[11px] font-mono-num mt-0.5 truncate ${
+                            sub.isWarning
+                              ? 'text-amber-700 dark:text-amber-400 font-medium'
+                              : 'text-stone-500 dark:text-[#94A39B]'
+                          }`}
+                        >
+                          {sub.text}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="block font-mono-num text-sm font-bold text-[#0D5C3E] dark:text-[#34D399]">
+                        {formatKhr(opt.priceKhr)}
+                      </span>
+                      <span className="block font-mono-num text-[10px] text-stone-400 dark:text-[#94A39B]">
+                        {formatUsdRef(opt.priceKhr, usdRate)}
+                      </span>
+                    </div>
+                  </button>
+
+                  {isSelected && (
+                    <div className="flex items-center gap-1.5 pr-2 shrink-0">
+                      <span
+                        className="min-w-[36px] h-8 px-2 inline-flex items-center justify-center rounded-lg font-mono-num text-xs font-bold bg-[#0D5C3E] text-white dark:bg-emerald-500 dark:text-[#042419] shadow-2xs"
+                        aria-label={isKm ? `ចំនួន ${pendingQty}` : `Quantity ${pendingQty}`}
+                      >
+                        {pendingQty}×
+                      </span>
+                      <button
+                        type="button"
+                        data-picker-action="dec"
+                        onClick={() => handleDecrement(opt.optionKey)}
+                        aria-label={isKm ? `ដក 1 ${opt.title}` : `Remove 1 ${opt.title}`}
+                        className="w-11 h-11 inline-flex items-center justify-center rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-white dark:bg-[#111c18] text-stone-700 dark:text-emerald-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:hover:border-rose-800/60 dark:hover:text-rose-300 transition-all duration-150 active:scale-95 shrink-0"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Sticky Unified Confirm & Add Footer */}
+          <div className="sticky bottom-0 px-4 py-3.5 border-t border-slate-200/70 dark:border-emerald-950/60 bg-white/95 dark:bg-[#111916]/95 backdrop-blur-sm flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-picker-action={summary.totalItems > 0 ? 'clear' : 'cancel'}
+              onClick={() => {
+                if (summary.totalItems > 0) {
+                  setPendingSelections({});
+                } else {
+                  onClose();
+                }
+              }}
+              className="h-12 px-4 rounded-xl text-sm font-medium border border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] text-stone-700 dark:text-[#D5DFDA] hover:bg-stone-50 dark:hover:bg-[#1F3028] transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              {summary.totalItems > 0 ? labels.clear : labels.cancel}
+            </button>
+
+            <button
+              type="button"
+              disabled={summary.totalItems === 0}
+              onClick={handleConfirm}
+              className="h-12 flex-1 px-4 rounded-xl inline-flex flex-col items-center justify-center bg-[#0D5C3E] hover:bg-[#0A4A32] dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-[#042419] disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-150 active:scale-[0.98] shadow-xs min-w-0"
+            >
+              {summary.totalItems === 0 ? (
+                <span className="text-sm font-semibold truncate">{labels.confirmAdd}</span>
+              ) : (
+                <>
+                  <span className="text-sm font-semibold font-mono-num leading-tight truncate max-w-full">
+                    {labels.addVerb} {summary.totalItems}{' '}
+                    {summary.totalItems === 1 ? labels.itemSingular : labels.itemPlural} ·{' '}
+                    {formatKhr(summary.totalKhr)}
+                  </span>
+                  {usdSummary && (
+                    <span className="text-[11px] font-mono-num opacity-85 leading-tight">
+                      {usdSummary}
+                    </span>
+                  )}
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+};
+
 interface SalesViewProps {
   sidebarCollapsed?: boolean;
   onRestockExistingProduct?: (product: Product) => void;
@@ -397,6 +665,57 @@ export const SalesView: React.FC<SalesViewProps> = ({
         },
       };
     });
+    return true;
+  };
+
+  const addEntriesBatchToCart = (
+    entries: Array<{ productId: string; variantId?: string; packId?: string; quantity: number }>
+  ): boolean => {
+    const validEntries = entries.filter((e) => e.quantity > 0);
+    if (validEntries.length === 0) return false;
+
+    const nextMap: Record<string, CartEntry> = { ...cart };
+    for (const entry of validEntries) {
+      const key = `${entry.productId}::${entry.variantId || ''}::${entry.packId || ''}`;
+      nextMap[key] = {
+        key,
+        productId: entry.productId,
+        variantId: entry.variantId,
+        packId: entry.packId,
+        quantity: (nextMap[key]?.quantity || 0) + entry.quantity,
+      };
+    }
+
+    if (!settings.allowNegativeStock) {
+      const nextItems = Object.values(nextMap)
+        .filter((e) => e.quantity > 0)
+        .map((e) => ({
+          productId: e.productId,
+          variantId: e.variantId,
+          packId: e.packId,
+          quantity: e.quantity,
+        }));
+      const check = validateCheckoutStock(nextItems, products, ingredients, false);
+      if (!check.ok) {
+        const first = check.shortages[0];
+        const itemLabel = first ? getLocalizedName(first.itemName, first.itemNameVi) : '';
+        setCheckoutError(
+          first
+            ? isKm
+              ? `ដល់កម្រិតស្តុកអតិបរមាសម្រាប់ ${itemLabel} (នៅសល់ ${formatQty(first.availableQty, first.unit)})។`
+              : `Stock limit reached for ${itemLabel} (${formatQty(first.availableQty, first.unit)} available).`
+            : isKm
+              ? 'ដល់កម្រិតស្តុកអតិបរមាហើយ។'
+              : 'Stock limit reached.'
+        );
+        setCheckoutShortages(check.shortages);
+        return false;
+      }
+    }
+
+    setCheckoutError(null);
+    setCheckoutShortages([]);
+    setCart(nextMap);
     return true;
   };
 
@@ -1913,231 +2232,243 @@ export const SalesView: React.FC<SalesViewProps> = ({
         </div>
       )}
 
-      {/* Size Variant Picker Modal */}
-      {variantPickerProduct && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-sm transition-opacity duration-200 animate-backdrop"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setVariantPickerProduct(null);
-            }}
-          >
-            <div className="w-full max-w-sm bg-white dark:bg-[#111916] border border-slate-200/80 dark:border-emerald-950/60 rounded-2xl overflow-hidden shadow-2xl animate-modal">
-            <div className="px-5 py-4 border-b border-stone-200 dark:border-[#24352C] flex items-center justify-between">
-              <div>
-                <h3 className="font-display text-base font-bold text-stone-900 dark:text-[#F1F5F3]">
-                  {getLocalizedName(variantPickerProduct.name, variantPickerProduct.nameVi)}
-                </h3>
-                <p className="text-xs text-stone-500 dark:text-[#94A39B]">
-                  {isKm ? 'ជ្រើសរើសទំហំ ដើម្បីបន្ថែមទៅក្នុងការកុម្ម៉ង់' : 'Choose size variant to add to order'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVariantPickerProduct(null)}
-                className="w-11 h-11 inline-flex items-center justify-center rounded-lg text-stone-500 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3] hover:bg-stone-100 dark:hover:bg-[#1F3028]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 space-y-2.5">
-              {(variantPickerProduct.variants || []).map((variant) => {
-                const avail = getAvailableUnitsForProduct(
-                  variantPickerProduct,
-                  ingredients,
-                  variant.id
-                );
-                const outBlocked = avail.status === 'out' && !settings.allowNegativeStock;
-                const variantLimitCheck = canAddToCart(variantPickerProduct.id, variant.id, 1);
-                const blocked = outBlocked || !variantLimitCheck.allowed;
-                return (
-                  <button
-                    key={variant.id}
-                    type="button"
-                    disabled={blocked}
-                    onClick={() => {
-                      if (addEntryToCart(variantPickerProduct.id, variant.id, 1)) {
-                        setVariantPickerProduct(null);
-                      }
-                    }}
-                    className="w-full min-h-[52px] px-4 py-3 bg-white dark:bg-[#18251F] border border-stone-200 dark:border-[#24352C] hover:border-[#0D5C3E] dark:hover:border-[#10B981] hover:bg-[#E6F2ED]/50 dark:hover:bg-[#1F3028] disabled:opacity-50 disabled:cursor-not-allowed rounded-lg flex items-center justify-between transition-all active:scale-[0.97]"
-                  >
-                    <div className="text-left">
-                      <div className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3]">
-                        {getLocalizedName(variant.name, variant.nameVi)}
-                      </div>
-                      {!outBlocked && !variantLimitCheck.allowed ? (
-                        <div className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">
-                          {isKm ? 'ដល់កម្រិតស្តុកអតិបរមា' : 'Stock limit reached in cart'}
-                        </div>
-                      ) : (
-                        avail.availableUnits !== null && (
-                          <div className="text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num">
-                            {avail.status === 'out'
-                              ? isKm
-                                ? 'ខ្វះវត្ថុធាតុដើម'
-                                : `Out (${avail.limitingItemName})`
-                              : isKm
-                                ? `~${avail.availableUnits} អាចធ្វើបាន`
-                                : `~${avail.availableUnits} makeable`}
-                          </div>
-                        )
-                      )}
-                    </div>
-                    <span className="font-mono-num text-sm font-bold text-[#0D5C3E] dark:text-[#34D399]">
-                      {formatKhr(variant.priceKhr)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+      {/* Size Variant Picker Modal (Multi-Tap Accumulation) */}
+      {variantPickerProduct && (() => {
+        const currentProduct = variantPickerProduct;
+        const canAddVariantWithPending = (
+          pending: Record<string, number>,
+          targetVariantId: string
+        ): boolean => {
+          if (settings.allowNegativeStock) return true;
+          const combinedMap: Record<string, CartEntry> = { ...cart };
+          for (const [vId, qty] of Object.entries(pending)) {
+            if (qty <= 0) continue;
+            const key = `${currentProduct.id}::${vId}::`;
+            combinedMap[key] = {
+              key,
+              productId: currentProduct.id,
+              variantId: vId,
+              quantity: (combinedMap[key]?.quantity || 0) + qty,
+            };
+          }
+          const targetKey = `${currentProduct.id}::${targetVariantId}::`;
+          combinedMap[targetKey] = {
+            key: targetKey,
+            productId: currentProduct.id,
+            variantId: targetVariantId,
+            quantity: (combinedMap[targetKey]?.quantity || 0) + 1,
+          };
+          const nextItems = Object.values(combinedMap)
+            .filter((e) => e.quantity > 0)
+            .map((e) => ({
+              productId: e.productId,
+              variantId: e.variantId,
+              packId: e.packId,
+              quantity: e.quantity,
+            }));
+          return validateCheckoutStock(nextItems, products, ingredients, false).ok;
+        };
 
-      {/* Retail Single-Unit vs Carton/Pack Picker Modal */}
-      {packPickerProduct && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-sm transition-opacity duration-200 animate-backdrop"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setPackPickerProduct(null);
+        const variantOptions: PosPickerOption[] = (currentProduct.variants || []).map((variant) => {
+          const avail = getAvailableUnitsForProduct(currentProduct, ingredients, variant.id);
+          return {
+            optionKey: variant.id,
+            variantId: variant.id,
+            title: getLocalizedName(variant.name, variant.nameVi),
+            priceKhr: variant.priceKhr,
+            unitsPerPack: 1,
+            canAddOne: (pending) => canAddVariantWithPending(pending, variant.id),
+            getSubtitle: (pending, canIncrement) => {
+              const pendingQty = pending[variant.id] || 0;
+              if (!canIncrement) {
+                if (pendingQty > 0) {
+                  return { text: t.sales.pickerStockLimit, isWarning: true };
+                }
+                if (avail.status === 'out' && !settings.allowNegativeStock) {
+                  return {
+                    text: isKm ? 'ខ្វះវត្ថុធាតុដើម' : `Out (${avail.limitingItemName})`,
+                    isWarning: true,
+                  };
+                }
+                return {
+                  text: isKm ? 'ដល់កម្រិតស្តុកអតិបរមា' : 'Stock limit reached in cart',
+                  isWarning: true,
+                };
+              }
+              if (avail.availableUnits !== null) {
+                return {
+                  text: isKm
+                    ? `~${avail.availableUnits} អាចធ្វើបាន`
+                    : `~${avail.availableUnits} makeable`,
+                };
+              }
+              return { text: '' };
+            },
+          };
+        });
+
+        return (
+          <PosOptionPickerModal
+            key={`variant-${currentProduct.id}`}
+            title={getLocalizedName(currentProduct.name, currentProduct.nameVi)}
+            subtitle={t.sales.pickerVariantSubtitle}
+            options={variantOptions}
+            usdRate={settings.usdRate}
+            isKm={isKm}
+            labels={{
+              confirmAdd: t.sales.pickerConfirmAdd,
+              clear: t.sales.pickerClear,
+              cancel: t.common.cancel,
+              addVerb: t.sales.pickerAddVerb,
+              itemSingular: t.sales.pickerItemSingular,
+              itemPlural: t.sales.pickerItemPlural,
+              close: t.common.close,
             }}
-          >
-            <div className="w-full max-w-sm bg-white dark:bg-[#111916] border border-slate-200/80 dark:border-emerald-950/60 rounded-2xl overflow-hidden shadow-2xl animate-modal">
-              <div className="px-5 py-4 border-b border-stone-200 dark:border-[#24352C] flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="font-display text-base font-bold text-stone-900 dark:text-[#F1F5F3] truncate">
-                    {getLocalizedName(packPickerProduct.name, packPickerProduct.nameVi)}
-                  </h3>
-                  <p className="text-xs text-stone-500 dark:text-[#94A39B]">
-                    {isSingleUnitSaleAllowed(packPickerProduct)
-                      ? isKm
-                        ? 'ជ្រើសរើសលក់រាយ ឬលក់ជាកេស / យួរ'
-                        : 'Choose single unit or carton / pack to add'
+            onConfirm={(selections) => {
+              const ok = addEntriesBatchToCart(
+                selections.map(({ option, quantity }) => ({
+                  productId: currentProduct.id,
+                  variantId: option.variantId,
+                  quantity,
+                }))
+              );
+              if (ok) {
+                setVariantPickerProduct(null);
+              }
+            }}
+            onClose={() => setVariantPickerProduct(null)}
+          />
+        );
+      })()}
+
+      {/* Retail Single-Unit vs Carton/Pack Picker Modal (Multi-Tap Accumulation) */}
+      {packPickerProduct && (() => {
+        const currentProduct = packPickerProduct;
+        const inCartBase = getBaseUnitsInCartForProduct(currentProduct);
+        const baseAvailableBeforeModal = Math.max(
+          0,
+          (Number(currentProduct.stockQty) || 0) - inCartBase
+        );
+        const allowSingle = isSingleUnitSaleAllowed(currentProduct);
+        const packs = getSellableProductPacks(currentProduct);
+
+        const unitsByOptionKey: Record<string, number> = { __SINGLE__: 1 };
+        for (const pack of packs) {
+          unitsByOptionKey[pack.id] = Math.max(1, pack.unitsPerPack);
+        }
+
+        const getLiveRemainingBase = (pending: Record<string, number>): number => {
+          let pendingBaseUnits = 0;
+          for (const [key, qty] of Object.entries(pending)) {
+            if (qty > 0) {
+              pendingBaseUnits += qty * (unitsByOptionKey[key] || 1);
+            }
+          }
+          return Math.max(0, baseAvailableBeforeModal - pendingBaseUnits);
+        };
+
+        const packOptions: PosPickerOption[] = [];
+
+        if (allowSingle) {
+          packOptions.push({
+            optionKey: '__SINGLE__',
+            title: isKm
+              ? `1 ${currentProduct.unit} (លក់រាយ)`
+              : `1 ${currentProduct.unit} (Single)`,
+            priceKhr: currentProduct.priceKhr,
+            unitsPerPack: 1,
+            canAddOne: (pending) =>
+              Boolean(settings.allowNegativeStock) || getLiveRemainingBase(pending) >= 1,
+            getSubtitle: (pending, canIncrement) => {
+              const liveRem = getLiveRemainingBase(pending);
+              const pendingQty = pending.__SINGLE__ || 0;
+              if (!canIncrement) {
+                return {
+                  text:
+                    pendingQty > 0
+                      ? t.sales.pickerStockLimit
                       : isKm
-                        ? 'ជ្រើសរើសប្រភេទកេស / យួរដើម្បីបន្ថែម'
-                        : 'Choose carton / pack option to add'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPackPickerProduct(null)}
-                  className="w-11 h-11 inline-flex items-center justify-center rounded-lg text-stone-500 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3] hover:bg-stone-100 dark:hover:bg-[#1F3028] shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="p-4 space-y-2.5">
-                {(() => {
-                  const inCartBase = getBaseUnitsInCartForProduct(packPickerProduct);
-                  const remainingBase = Math.max(0, (Number(packPickerProduct.stockQty) || 0) - inCartBase);
-                  const allowSingle = isSingleUnitSaleAllowed(packPickerProduct);
-                  const unitCheck = canAddToCart(packPickerProduct.id, undefined, 1, undefined);
-                  const unitBlocked = !settings.allowNegativeStock && (!unitCheck.allowed || remainingBase < 1);
-                  const packs = getSellableProductPacks(packPickerProduct);
+                        ? 'អស់ពីស្តុក'
+                        : 'Out of stock',
+                  isWarning: true,
+                };
+              }
+              return {
+                text: isKm
+                  ? `នៅសល់ ${Math.floor(liveRem)} ${currentProduct.unit} ក្នុងស្តុក`
+                  : `${Math.floor(liveRem)} ${currentProduct.unit} left in stock`,
+              };
+            },
+          });
+        }
 
-                  return (
-                    <>
-                      {/* Single Base Unit Row */}
-                      {allowSingle && (
-                        <button
-                          type="button"
-                          disabled={unitBlocked}
-                          onClick={() => {
-                            if (addEntryToCart(packPickerProduct.id, undefined, 1, undefined)) {
-                              setPackPickerProduct(null);
-                            }
-                          }}
-                          className="w-full min-h-[56px] px-4 py-3 bg-white dark:bg-[#18251F] border border-stone-200 dark:border-[#24352C] hover:border-[#0D5C3E] dark:hover:border-[#10B981] hover:bg-[#E6F2ED]/50 dark:hover:bg-[#1F3028] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl flex items-center justify-between gap-3 transition-all active:scale-[0.97]"
-                        >
-                          <div className="text-left min-w-0">
-                            <div className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3]">
-                              {isKm
-                                ? `1 ${packPickerProduct.unit} (លក់រាយ)`
-                                : `1 ${packPickerProduct.unit} (Single)`}
-                            </div>
-                            <div className="text-[11px] font-mono-num text-stone-500 dark:text-[#94A39B]">
-                              {remainingBase < 1 && !settings.allowNegativeStock
-                                ? isKm
-                                  ? 'អស់ពីស្តុក'
-                                  : 'Out of stock'
-                                : isKm
-                                  ? `នៅសល់ ${Math.floor(remainingBase)} ${packPickerProduct.unit} ក្នុងស្តុក`
-                                  : `${Math.floor(remainingBase)} ${packPickerProduct.unit} in stock`}
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="block font-mono-num text-sm font-bold text-[#0D5C3E] dark:text-[#34D399]">
-                              {formatKhr(packPickerProduct.priceKhr)}
-                            </span>
-                            <span className="block font-mono-num text-[10px] text-stone-400 dark:text-[#94A39B]">
-                              {formatUsdRef(packPickerProduct.priceKhr, settings.usdRate)}
-                            </span>
-                          </div>
-                        </button>
-                      )}
+        for (const pack of packs) {
+          const perPack = Math.max(1, pack.unitsPerPack);
+          packOptions.push({
+            optionKey: pack.id,
+            packId: pack.id,
+            title: pack.label,
+            priceKhr: pack.priceKhr,
+            unitsPerPack: perPack,
+            canAddOne: (pending) =>
+              Boolean(settings.allowNegativeStock) || getLiveRemainingBase(pending) >= perPack,
+            getSubtitle: (pending, canIncrement) => {
+              const liveRem = getLiveRemainingBase(pending);
+              const livePacks = Math.floor(liveRem / perPack);
+              const pendingQty = pending[pack.id] || 0;
+              if (!canIncrement) {
+                return {
+                  text:
+                    pendingQty > 0
+                      ? `${t.sales.pickerStockLimit} (${Math.floor(liveRem)} ${currentProduct.unit})`
+                      : isKm
+                        ? `ស្តុកមិនគ្រប់ (${Math.floor(liveRem)}/${perPack} ${currentProduct.unit})`
+                        : `Need ${perPack} ${currentProduct.unit} (${Math.floor(liveRem)} left)`,
+                  isWarning: true,
+                };
+              }
+              return {
+                text: isKm
+                  ? `${livePacks} កេសមានក្នុងស្តុក · -${perPack} ${currentProduct.unit}`
+                  : `${livePacks} ${livePacks === 1 ? 'carton' : 'cartons'} left · -${perPack} ${currentProduct.unit}`,
+              };
+            },
+          });
+        }
 
-                      {/* Configured Sellable Carton / Pack Rows */}
-                      {packs.map((pack) => {
-                        const availablePacks = Math.floor(remainingBase / Math.max(1, pack.unitsPerPack));
-                        const packCheck = canAddToCart(packPickerProduct.id, undefined, 1, pack.id);
-                        const packBlocked =
-                          !settings.allowNegativeStock &&
-                          (!packCheck.allowed || remainingBase < pack.unitsPerPack);
-
-                        return (
-                          <button
-                            key={pack.id}
-                            type="button"
-                            disabled={packBlocked}
-                            onClick={() => {
-                              if (addEntryToCart(packPickerProduct.id, undefined, 1, pack.id)) {
-                                setPackPickerProduct(null);
-                              }
-                            }}
-                            className="w-full min-h-[56px] px-4 py-3 bg-white dark:bg-[#18251F] border border-stone-200 dark:border-[#24352C] hover:border-sky-600 dark:hover:border-sky-400 hover:bg-sky-50/40 dark:hover:bg-[#1F3028] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl flex items-center justify-between gap-3 transition-all active:scale-[0.97]"
-                          >
-                            <div className="text-left min-w-0">
-                              <div className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
-                                {pack.label}
-                              </div>
-                              <div
-                                className={`text-[11px] font-mono-num ${
-                                  packBlocked
-                                    ? 'text-amber-700 dark:text-amber-400'
-                                    : 'text-stone-500 dark:text-[#94A39B]'
-                                }`}
-                              >
-                                {packBlocked
-                                  ? isKm
-                                    ? `ស្តុកមិនគ្រប់ (${Math.floor(remainingBase)}/${pack.unitsPerPack} ${packPickerProduct.unit})`
-                                    : `Need ${pack.unitsPerPack} ${packPickerProduct.unit} (${Math.floor(remainingBase)} left)`
-                                  : isKm
-                                    ? `${availablePacks} កេសមានក្នុងស្តុក · -${pack.unitsPerPack} ${packPickerProduct.unit}`
-                                    : `${availablePacks} ${availablePacks === 1 ? 'carton' : 'cartons'} available · -${pack.unitsPerPack} ${packPickerProduct.unit}`}
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <span className="block font-mono-num text-sm font-bold text-[#0D5C3E] dark:text-[#34D399]">
-                                {formatKhr(pack.priceKhr)}
-                              </span>
-                              <span className="block font-mono-num text-[10px] text-stone-400 dark:text-[#94A39B]">
-                                {formatUsdRef(pack.priceKhr, settings.usdRate)}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+        return (
+          <PosOptionPickerModal
+            key={`pack-${currentProduct.id}`}
+            title={getLocalizedName(currentProduct.name, currentProduct.nameVi)}
+            subtitle={allowSingle ? t.sales.pickerPackSubtitle : t.sales.pickerPackOnlySubtitle}
+            options={packOptions}
+            usdRate={settings.usdRate}
+            isKm={isKm}
+            labels={{
+              confirmAdd: t.sales.pickerConfirmAdd,
+              clear: t.sales.pickerClear,
+              cancel: t.common.cancel,
+              addVerb: t.sales.pickerAddVerb,
+              itemSingular: t.sales.pickerItemSingular,
+              itemPlural: t.sales.pickerItemPlural,
+              close: t.common.close,
+            }}
+            onConfirm={(selections) => {
+              const ok = addEntriesBatchToCart(
+                selections.map(({ option, quantity }) => ({
+                  productId: currentProduct.id,
+                  packId: option.packId,
+                  quantity,
+                }))
+              );
+              if (ok) {
+                setPackPickerProduct(null);
+              }
+            }}
+            onClose={() => setPackPickerProduct(null)}
+          />
+        );
+      })()}
 
       {/* Order Details & Partial Return Modal */}
       {detailSale && (
