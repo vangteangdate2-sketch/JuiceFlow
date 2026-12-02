@@ -55,6 +55,7 @@ import type {
   ExpenseCategory,
   ExpenseScope,
   Ingredient,
+  KhqrSettlementMeta,
   MovementType,
   PaymentMethod,
   Product,
@@ -369,12 +370,13 @@ function isOfflineNetworkError(err: unknown): boolean {
 
 export interface RecordSaleInput {
   clientTxId?: string;
-  items: { productId: string; variantId?: string; quantity: number }[];
+  items: { productId: string; variantId?: string; packId?: string; quantity: number }[];
   paymentMethod: PaymentMethod;
   cash_received_usd?: number | null;
   cash_received_khr?: number | null;
   exchange_rate_used?: number | null;
   change_given_khr?: number | null;
+  khqrMeta?: KhqrSettlementMeta;
   customerName: string;
   note: string;
   saleDate?: string;
@@ -3295,6 +3297,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const orderNumber = `JF-${String(1043 + cur.sales.length).padStart(4, '0')}`;
       const operator = sanitizeString(cur.settings.activeOperator || 'Family', 80);
 
+      const khqrAuditTag = input.khqrMeta
+        ? input.khqrMeta.status === 'overridden'
+          ? `[KHQR Override · ${input.khqrMeta.provider}]`
+          : `[KHQR Verified · ${input.khqrMeta.provider}]`
+        : '';
+      const resolvedNote = sanitizeString(
+        [input.note?.trim(), khqrAuditTag].filter(Boolean).join(' '),
+        200
+      );
+
+      const attachKhqrMeta = (sale: Sale): Sale =>
+        input.khqrMeta
+          ? {
+              ...sale,
+              khqrOrderId: input.khqrMeta.orderId,
+              khqrProvider: input.khqrMeta.provider,
+              khqrVerificationMethod: input.khqrMeta.verificationMethod,
+              khqrSettledAt: input.khqrMeta.settledAt,
+            }
+          : sale;
+
       const applyLocalCheckout = (queueOfflineBatch: boolean): SaleOperationResult => {
         const plan = buildCheckoutPlan({
           clientTxId,
@@ -3310,7 +3333,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               : null,
           change_given_khr: input.paymentMethod === 'cash' ? input.change_given_khr : null,
           customerName: input.customerName,
-          note: input.note,
+          note: resolvedNote,
           recordedBy: operator,
           products: cur.products,
           ingredients: cur.ingredients,
@@ -3325,7 +3348,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return { ok: true, idempotentDuplicate: true, sale: plan.sale };
         }
 
-        setSales((prev) => [plan.sale!, ...prev]);
+        const enrichedSale = attachKhqrMeta(plan.sale!);
+        setSales((prev) => [enrichedSale, ...prev]);
         setProducts(plan.updatedProducts!);
         setIngredients(plan.updatedIngredients!);
         if (plan.movements && plan.movements.length > 0) {
@@ -3464,7 +3488,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 : null,
             change_given_khr: input.paymentMethod === 'cash' ? input.change_given_khr : null,
             customerName: input.customerName,
-            note: input.note,
+            note: resolvedNote,
             recordedBy: operator,
             products: liveProducts,
             ingredients: liveIngredients,
@@ -3504,7 +3528,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             );
           }
 
-          txResult = { ok: true, sale: plan.sale };
+          txResult = { ok: true, sale: attachKhqrMeta(plan.sale) };
         });
 
         return txResult;

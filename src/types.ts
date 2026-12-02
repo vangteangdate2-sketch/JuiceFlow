@@ -222,6 +222,73 @@ export interface SaleReturnRecord {
 
 export type SaleStatus = 'completed' | 'partially_returned' | 'refunded' | 'voided';
 
+export type KhqrProviderName = 'bakong' | 'aba_payway' | 'acleda';
+
+export type KhqrSessionStatus = 'pending' | 'paid' | 'expired' | 'overridden';
+
+export type KhqrVerificationMethod = 'webhook' | 'poll' | 'manual_override' | null;
+
+export interface KhqrSettlementMeta {
+  orderId: string;
+  provider: KhqrProviderName;
+  status: Extract<KhqrSessionStatus, 'paid' | 'overridden'>;
+  verificationMethod: KhqrVerificationMethod;
+  settledAt: string;
+}
+
+export interface KhqrCreateOrderItem {
+  name: string;
+  variantOrPack?: string;
+  quantity: number;
+  unitsPerPack?: number;
+  unit?: string;
+  lineTotalKhr: number;
+}
+
+export interface KhqrCreateRequest {
+  orderId: string;
+  orderNumber: string;
+  amountKhr: number;
+  amountUsd: number;
+  currency?: 'KHR' | 'USD';
+  paymentMethod: PaymentMethod;
+  cashier: string;
+  customerName?: string;
+  note?: string;
+  items: KhqrCreateOrderItem[];
+}
+
+export interface KhqrCreateResponse {
+  orderId: string;
+  orderNumber: string;
+  provider: KhqrProviderName;
+  status: KhqrSessionStatus;
+  qrString: string;
+  qrMd5: string;
+  amountKhr: number;
+  amountUsd: number;
+  currency: 'KHR' | 'USD';
+  expiresAt: string;
+}
+
+export interface KhqrStatusResponse {
+  orderId: string;
+  provider: KhqrProviderName;
+  status: KhqrSessionStatus;
+  settledAt: string | null;
+  verificationMethod: KhqrVerificationMethod;
+  expiresAt: string;
+}
+
+export interface KhqrOverrideResponse {
+  ok: boolean;
+  orderId: string;
+  provider: KhqrProviderName;
+  status: KhqrSessionStatus;
+  settledAt: string | null;
+  verificationMethod: KhqrVerificationMethod;
+}
+
 export interface Sale {
   id: string;
   clientTxId?: string;
@@ -239,6 +306,10 @@ export interface Sale {
   cash_received_khr?: number | null;
   exchange_rate_used?: number | null;
   change_given_khr?: number | null;
+  khqrOrderId?: string;
+  khqrProvider?: KhqrProviderName;
+  khqrVerificationMethod?: KhqrVerificationMethod;
+  khqrSettledAt?: string;
   customerName: string;
   note: string;
   recordedBy: string;
