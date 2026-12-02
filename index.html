@@ -43,6 +43,11 @@
           if (meta) meta.setAttribute('content', isDark ? '#0b110e' : '#0f5c43');
           var savedLang = window.localStorage.getItem('juiceflow_lang');
           document.documentElement.lang = savedLang === 'km' ? 'km' : 'en';
+          var savedFontSize = window.localStorage.getItem('juiceflow_font_size');
+          document.documentElement.dataset.fontSize =
+            savedFontSize === 'compact' || savedFontSize === 'large'
+              ? savedFontSize
+              : 'default';
         } catch (e) {}
       })();
     </script>

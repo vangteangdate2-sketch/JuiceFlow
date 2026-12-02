@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Download,
+  Droplets,
   ExternalLink,
   Eye,
   EyeOff,
@@ -29,7 +30,7 @@ import {
 } from '../context/StoreContext';
 import { useHints } from '../context/HintsContext';
 import { useTheme } from '../hooks/useTheme';
-import type { BiometricSecurityConfig, CategoryColorKey, CategoryScope } from '../types';
+import type { AppFontSize, BiometricSecurityConfig, CategoryColorKey, CategoryScope } from '../types';
 import {
   getCategoryDisplayName,
   getCategoryDotClass,
@@ -145,6 +146,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setRememberMe,
     cashPresets,
     setCashPresets,
+    fontSize,
+    setFontSize,
     t,
     setLanguage,
     setActiveOperator,
@@ -1284,6 +1287,94 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             }}
             ariaLabel={isKm ? 'បង្ហាញជំនួយណែនាំ' : 'Show Helper Hints'}
           />
+        </div>
+      </SectionGroup>
+
+      {/* 3b. Display & Text Size */}
+      <SectionGroup title={t.settings.sectionDisplayText}>
+        <div className="min-h-[56px] px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-slate-900 dark:text-[#F1F5F3]">
+              {t.settings.fontSizeLabel}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-emerald-400/60">
+              {t.settings.fontSizeDesc}
+            </p>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label={t.settings.fontSizeLabel}
+            className="h-11 p-1 inline-flex items-center rounded-xl bg-slate-100/90 dark:bg-[#0b130f] border border-slate-200/70 dark:border-emerald-950/60 shrink-0"
+          >
+            {(
+              [
+                { value: 'compact', label: t.settings.fontSizeCompact },
+                { value: 'default', label: t.settings.fontSizeDefault },
+                { value: 'large', label: t.settings.fontSizeLarge },
+              ] as const satisfies ReadonlyArray<{ value: AppFontSize; label: string }>
+            ).map((option) => {
+              const active = fontSize === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    if (fontSize !== option.value) {
+                      setFontSize(option.value);
+                      flashSavedBadge();
+                    }
+                  }}
+                  className={`h-9 min-w-[60px] px-3 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                    active
+                      ? 'bg-white dark:bg-[#192922] text-slate-900 dark:text-[#F1F5F3] shadow-xs'
+                      : 'text-slate-500 dark:text-emerald-400/60 hover:text-slate-900 dark:hover:text-emerald-200'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Live Miniature Product Preview Strip */}
+        <div className="px-5 py-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-emerald-400/55">
+              {t.settings.fontSizePreviewLabel}
+            </span>
+            <span className="text-[11px] font-mono-num tabular-nums text-slate-400 dark:text-emerald-400/55">
+              {fontSize === 'compact' ? '14px · 87.5%' : fontSize === 'large' ? '18px · 112.5%' : '16px · 100%'}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 dark:border-emerald-950/60 bg-slate-50/75 dark:bg-[#0b130f]/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/40 text-[#0D5C3E] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Droplets className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-900 dark:text-[#F1F5F3] truncate">
+                  {t.settings.fontSizePreviewSampleName}
+                </div>
+                <div className="text-xs text-slate-500 dark:text-emerald-400/60 font-mono-num tabular-nums truncate">
+                  {t.settings.fontSizePreviewSampleMeta}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-right shrink-0">
+              <div className="text-sm font-bold font-mono-num tabular-nums text-[#0D5C3E] dark:text-emerald-400">
+                2,000 ៛
+              </div>
+              <div className="text-xs font-mono-num tabular-nums text-slate-500 dark:text-emerald-400/60">
+                $0.50
+              </div>
+            </div>
+          </div>
         </div>
       </SectionGroup>
 

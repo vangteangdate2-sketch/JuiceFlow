@@ -41,6 +41,7 @@ import {
 import { useLanguage } from './LanguageContext';
 import type { TranslationSet } from '../i18n/translations';
 import type {
+  AppFontSize,
   AppLanguage,
   BarcodeFormat,
   BarcodePackagingType,
@@ -128,6 +129,30 @@ import { DEFAULT_CASH_PRESETS, sanitizeCashPresets } from '../utils/cashTender';
 const LOCAL_STORAGE_KEY = 'juiceflow_store_v1';
 const SAMPLE_PACK_MIGRATION_KEY = 'juiceflow_sample_pack_v2_migrated';
 const CASH_PRESETS_STORAGE_KEY = 'juiceflow_cash_presets_v1';
+const FONT_SIZE_STORAGE_KEY = 'juiceflow_font_size';
+
+function normalizeFontSize(raw: unknown): AppFontSize {
+  if (raw === 'compact' || raw === 'large') return raw;
+  return 'default';
+}
+
+function loadFontSize(): AppFontSize {
+  if (typeof window === 'undefined') return 'default';
+  try {
+    return normalizeFontSize(window.localStorage.getItem(FONT_SIZE_STORAGE_KEY));
+  } catch {
+    return 'default';
+  }
+}
+
+function saveFontSize(size: AppFontSize): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, size);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
 
 function loadCashPresets(): number[] {
   try {
@@ -654,6 +679,8 @@ export interface StoreContextValue {
   setRememberMe: (value: boolean) => void;
   cashPresets: number[];
   setCashPresets: (presets: number[]) => void;
+  fontSize: AppFontSize;
+  setFontSize: (size: AppFontSize) => void;
   t: TranslationSet;
   setLanguage: (lang: AppLanguage) => void;
   setActiveOperator: (name: string) => void;
@@ -1038,9 +1065,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [refreshing, setRefreshing] = useState(false);
   const [rememberMe, setRememberMeState] = useState<boolean>(() => loadRememberMePreference());
   const [cashPresets, setCashPresetsState] = useState<number[]>(() => loadCashPresets());
+  const [fontSize, setFontSizeState] = useState<AppFontSize>(() => loadFontSize());
   const seededCloudCategoriesWsRef = useRef<string | null>(null);
   const barcodeRegistryIdsRef = useRef<Set<string>>(new Set());
   const legacyBarcodeIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.fontSize = fontSize;
+    }
+    saveFontSize(fontSize);
+  }, [fontSize]);
+
+  const setFontSize = useCallback((next: AppFontSize) => {
+    const clean = normalizeFontSize(next);
+    setFontSizeState(clean);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.fontSize = clean;
+    }
+    saveFontSize(clean);
+  }, []);
 
   const setRememberMe = useCallback((value: boolean) => {
     setRememberMeState(value);
@@ -4587,6 +4631,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setRememberMe,
     cashPresets,
     setCashPresets,
+    fontSize,
+    setFontSize,
     t,
     setLanguage,
     setActiveOperator,

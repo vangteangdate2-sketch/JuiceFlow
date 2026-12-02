@@ -26,6 +26,8 @@ import type {
   BarcodeFormat,
   ExternalBarcodePrefill,
   Ingredient,
+  KhqrCreateOrderItem,
+  KhqrSettlementMeta,
   PaymentMethod,
   Product,
   ProductCategory,
@@ -63,6 +65,7 @@ import {
 import { ProductPhoto } from '../components/ProductPhoto';
 import { BarcodeScanner, type BarcodeScanSource } from '../components/BarcodeScanner';
 import { ReceiptModal } from '../components/ReceiptModal';
+import { KhqrCheckoutModal } from '../components/KhqrCheckoutModal';
 import { ProductFormModal } from '../components/ProductFormModal';
 import { CategoryFilterPills } from '../components/CategoryFilterPills';
 import { ModalPortal } from '../components/ModalPortal';
@@ -431,6 +434,17 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [cartTxId, setCartTxId] = useState<string>(() => generateId('sale'));
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [cashModalOpen, setCashModalOpen] = useState(false);
+  const [khqrSessionRequest, setKhqrSessionRequest] = useState<{
+    orderId: string;
+    orderNumber: string;
+    amountKhr: number;
+    amountUsd: number;
+    paymentMethod: PaymentMethod;
+    cashier: string;
+    customerName: string;
+    note: string;
+    items: KhqrCreateOrderItem[];
+  } | null>(null);
   const [showUsdTender, setShowUsdTender] = useState(false);
   const [cashUsdInput, setCashUsdInput] = useState('');
   const [cashKhrInput, setCashKhrInput] = useState('');
@@ -981,13 +995,16 @@ export const SalesView: React.FC<SalesViewProps> = ({
     return { ok: true, message: msg };
   };
 
-  const completeSale = async (cashTender?: {
-    usdReceived: number;
-    khrReceived: number;
-    exchangeRate: number;
-    changeDueKhr: number;
-  }) => {
-    if (cartLines.length === 0 || submitting) return;
+  const completeSale = async (
+    cashTender?: {
+      usdReceived: number;
+      khrReceived: number;
+      exchangeRate: number;
+      changeDueKhr: number;
+    },
+    khqrMeta?: KhqrSettlementMeta
+  ): Promise<boolean> => {
+    if (cartLines.length === 0 || submitting) return false;
 
     setCheckoutError(null);
     setCheckoutShortages([]);
@@ -1006,6 +1023,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
         cash_received_khr: cashTender ? cashTender.khrReceived : null,
         exchange_rate_used: cashTender ? cashTender.exchangeRate : null,
         change_given_khr: cashTender ? cashTender.changeDueKhr : null,
+        khqrMeta,
         customerName,
         note,
         saleDate,
@@ -1014,7 +1032,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
       if (!result.ok) {
         setCheckoutError(result.error || 'Insufficient stock for checkout.');
         setCheckoutShortages(result.shortages || []);
-        return;
+        return false;
       }
 
       setCashModalOpen(false);
@@ -1030,6 +1048,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
       setLastCompletedSale(result.sale || null);
       setToastMessage(t.sales.saleRecorded);
       window.setTimeout(() => setToastMessage(''), 6000);
+      if (khqrMeta) {
+        window.setTimeout(() => {
+          setKhqrSessionRequest(null);
+        }, 1050);
+      }
+      return true;
     } finally {
       setSubmitting(false);
     }
@@ -1049,7 +1073,38 @@ export const SalesView: React.FC<SalesViewProps> = ({
       return;
     }
 
-    await completeSale();
+    // Digital KHQR flow (KHQR, ABA Pay, Wing, ACLEDA, AMK)
+    setCheckoutError(null);
+    setCheckoutShortages([]);
+    const usdRate = Math.max(1, Number(settings.usdRate) || 4000);
+    const amountUsd = Math.max(0.01, Math.round((cartTotal / usdRate) * 100) / 100);
+    const nextOrderNumber = `JF-${String(1043 + sales.length).padStart(4, '0')}`;
+    const khqrOrderId = `${cartTxId}_${Date.now().toString(36)}`;
+
+    const khqrItems: KhqrCreateOrderItem[] = cartLines.map((line) => ({
+      name: line.product.name,
+      variantOrPack: line.pack
+        ? line.pack.label
+        : line.variant
+          ? line.variant.name
+          : undefined,
+      quantity: line.quantity,
+      unitsPerPack: line.pack ? Math.max(1, Math.round(line.pack.unitsPerPack)) : 1,
+      unit: line.product.unit,
+      lineTotalKhr: line.lineTotal,
+    }));
+
+    setKhqrSessionRequest({
+      orderId: khqrOrderId,
+      orderNumber: nextOrderNumber,
+      amountKhr: cartTotal,
+      amountUsd,
+      paymentMethod,
+      cashier: settings.activeOperator || 'Family',
+      customerName: customerName.trim(),
+      note: note.trim(),
+      items: khqrItems,
+    });
   };
 
   const handleConfirmCashPayment = async (e: React.FormEvent) => {
@@ -1241,6 +1296,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 enabled={
                   subTab === 'pos' &&
                   !cashModalOpen &&
+                  !khqrSessionRequest &&
                   !mobileCartOpen &&
                   !variantPickerProduct &&
                   !packPickerProduct &&
@@ -3374,6 +3430,34 @@ export const SalesView: React.FC<SalesViewProps> = ({
             </form>
           </div>
         </ModalPortal>
+      )}
+
+      {/* Auto-Confirming 5-Minute KHQR Checkout Modal */}
+      {khqrSessionRequest && (
+        <KhqrCheckoutModal
+          open={Boolean(khqrSessionRequest)}
+          orderId={khqrSessionRequest.orderId}
+          orderNumber={khqrSessionRequest.orderNumber}
+          amountKhr={khqrSessionRequest.amountKhr}
+          amountUsd={khqrSessionRequest.amountUsd}
+          paymentMethod={khqrSessionRequest.paymentMethod}
+          cashier={khqrSessionRequest.cashier}
+          customerName={khqrSessionRequest.customerName}
+          note={khqrSessionRequest.note}
+          items={khqrSessionRequest.items}
+          isKm={isKm}
+          t={t}
+          onConfirmed={(meta) => completeSale(undefined, meta)}
+          onExpired={() => {
+            setKhqrSessionRequest(null);
+            setLastCompletedSale(null);
+            setToastMessage(t.sales.khqrExpiredDesc);
+            window.setTimeout(() => setToastMessage(''), 5000);
+          }}
+          onCancel={() => {
+            setKhqrSessionRequest(null);
+          }}
+        />
       )}
 
       {/* Printable 58mm / 80mm Receipt Modal */}

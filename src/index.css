@@ -10,11 +10,21 @@
     color-scheme: light;
   }
 
-  html {
+  html,
+  html[data-font-size="default"] {
+    font-size: 16px;
     font-family: var(--font-sans);
     background-color: #f6f7f5;
     color: #1c1917;
     overflow-x: clip;
+  }
+
+  html[data-font-size="compact"] {
+    font-size: 14px;
+  }
+
+  html[data-font-size="large"] {
+    font-size: 18px;
   }
 
   /* Khmer Localization: Battambang font + diacritic-safe line-heights (ស្រៈលើ / ស្រៈក្រោម) */
@@ -29,7 +39,15 @@
   html[lang="km"] p,
   html[lang="km"] li,
   html[lang="km"] td,
-  html[lang="km"] dd {
+  html[lang="km"] dd,
+  html[lang="km"] button,
+  html[lang="km"] a,
+  html[lang="km"] input,
+  html[lang="km"] select,
+  html[lang="km"] textarea,
+  html[lang="km"] label,
+  html[lang="km"] [role="tab"],
+  html[lang="km"] [role="radio"] {
     line-height: 1.65;
   }
 
@@ -38,29 +56,20 @@
   html[lang="km"] h3,
   html[lang="km"] .font-display {
     font-family: 'Battambang', 'Inter', sans-serif;
-    line-height: 1.48;
-    letter-spacing: 0;
-  }
-
-  html[lang="km"] button,
-  html[lang="km"] a,
-  html[lang="km"] input,
-  html[lang="km"] select,
-  html[lang="km"] textarea,
-  html[lang="km"] label,
-  html[lang="km"] [role="tab"] {
     line-height: 1.5;
+    letter-spacing: 0;
   }
 
   /* Prevent Khmer upper/lower vowel diacritics from clipping inside single-line truncated elements */
   html[lang="km"] .truncate {
     padding-top: 0.08em;
     padding-bottom: 0.08em;
-    line-height: 1.5;
+    line-height: 1.65;
   }
 
   html[lang="km"] .font-mono-num {
     font-family: var(--font-mono), 'Battambang', sans-serif;
+    font-variant-numeric: tabular-nums;
   }
 
   html.dark {
@@ -120,6 +129,38 @@
     scale: 0.97;
   }
 }
+
+/* Khmer diacritic-safe line-height so stacked vowels/subscripts never clip inside buttons, pills, or truncated labels */
+html[lang="km"] :is(body, p, li, td, dd, button, a, label, [role="tab"], [role="radio"], .truncate) {
+  line-height: 1.65;
+}
+
+html[lang="km"] :is(.text-xs, .text-sm, .text-base) {
+  line-height: 1.65;
+}
+
+/* Mobile responsive heading & primary KPI clamping (prevents awkward wrapping on 375px–390px screens in Large mode) */
+@media (max-width: 767px) {
+  main h1 {
+    font-size: clamp(1.125rem, 5vw, 1.25rem);
+    line-height: 1.3;
+  }
+
+  main h2:not(.text-xs):not(.text-sm) {
+    font-size: clamp(0.95rem, 4.3vw, 1.125rem);
+    line-height: 1.35;
+  }
+
+  html[data-font-size="large"] main h1 {
+    font-size: clamp(1.125rem, 4.9vw, 1.25rem);
+  }
+
+  html[data-font-size="large"] .max-md\:text-lg {
+    font-size: clamp(0.95rem, 4.3vw, 1.125rem);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 
 /* ========================================================================== */
 /* 60fps GPU-Accelerated Motion Choreography (transform + opacity only)       */

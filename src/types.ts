@@ -1,5 +1,7 @@
 export type AppLanguage = 'en' | 'km';
 
+export type AppFontSize = 'compact' | 'default' | 'large';
+
 export type AppTab =
   | 'dashboard'
   | 'sales'
