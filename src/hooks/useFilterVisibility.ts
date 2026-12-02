@@ -27,25 +27,58 @@ function writeStoredFilterVisibility(visible: boolean): void {
   );
 }
 
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(max-width: 767px)').matches;
+}
+
+interface UseFilterVisibilityOptions {
+  collapseOnMobile?: boolean;
+}
+
 /**
  * Shared localStorage-persisted visibility toggle for collapsible filter bars
  * across Sales & POS, Products, Inventory, and Financial Reports.
  */
-export function useFilterVisibility() {
-  const [filtersOpen, setFiltersOpenState] = useState<boolean>(readStoredFilterVisibility);
+export function useFilterVisibility(options?: UseFilterVisibilityOptions) {
+  const collapseOnMobile = Boolean(options?.collapseOnMobile);
+  const [desktopFiltersOpen, setDesktopFiltersOpenState] = useState<boolean>(
+    readStoredFilterVisibility
+  );
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    collapseOnMobile ? isMobileViewport() : false
+  );
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
 
-  const setFiltersOpen = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
-    setFiltersOpenState((prev) => {
-      const resolved = typeof next === 'function' ? next(prev) : next;
-      if (resolved !== prev) {
-        writeStoredFilterVisibility(resolved);
-      } else {
-        // Ensure localStorage reflects current value even if key was previously unset
-        writeStoredFilterVisibility(resolved);
+  useEffect(() => {
+    if (!collapseOnMobile || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', sync);
+      return () => mq.removeEventListener('change', sync);
+    }
+    mq.addListener(sync);
+    return () => mq.removeListener(sync);
+  }, [collapseOnMobile]);
+
+  const setFiltersOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      if (collapseOnMobile && isMobile) {
+        setMobileFiltersOpen((prev) => (typeof next === 'function' ? next(prev) : next));
+        return;
       }
-      return resolved;
-    });
-  }, []);
+      setDesktopFiltersOpenState((prev) => {
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        writeStoredFilterVisibility(resolved);
+        return resolved;
+      });
+    },
+    [collapseOnMobile, isMobile]
+  );
 
   const toggleFilters = useCallback(() => {
     setFiltersOpen((prev) => !prev);
@@ -57,15 +90,15 @@ export function useFilterVisibility() {
     const handleCustomSync = (event: Event) => {
       const customEvent = event as CustomEvent<boolean>;
       if (typeof customEvent.detail === 'boolean') {
-        setFiltersOpenState(customEvent.detail);
+        setDesktopFiltersOpenState(customEvent.detail);
       } else {
-        setFiltersOpenState(readStoredFilterVisibility());
+        setDesktopFiltersOpenState(readStoredFilterVisibility());
       }
     };
 
     const handleStorageSync = (event: StorageEvent) => {
       if (event.key === FILTER_VISIBILITY_STORAGE_KEY) {
-        setFiltersOpenState(readStoredFilterVisibility());
+        setDesktopFiltersOpenState(readStoredFilterVisibility());
       }
     };
 
@@ -78,7 +111,7 @@ export function useFilterVisibility() {
   }, []);
 
   return {
-    filtersOpen,
+    filtersOpen: collapseOnMobile && isMobile ? mobileFiltersOpen : desktopFiltersOpen,
     setFiltersOpen,
     toggleFilters,
   };

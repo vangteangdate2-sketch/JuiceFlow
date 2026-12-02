@@ -29,13 +29,13 @@ export const CategoryFilterPills: React.FC<CategoryFilterPillsProps> = ({
   const resolvedRowLabel = rowLabel || (isKm ? 'ប្រភេទ' : 'Category');
 
   return (
-    <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex items-center gap-2.5 min-w-0 max-md:w-full">
       <span
         className={`text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] ${labelWidthClass} shrink-0`}
       >
         {resolvedRowLabel}
       </span>
-      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto min-w-0 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1 py-0.5 max-md:pr-2">
         <button
           type="button"
           onClick={() => onSelect('all')}

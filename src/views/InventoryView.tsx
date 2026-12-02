@@ -1610,7 +1610,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           aria-label={isKm ? 'ត្រូវពិនិត្យថ្ងៃនេះ' : 'Needs Attention Today'}
           className="needs-attention-container min-h-12 py-2 px-3.5 rounded-xl bg-amber-50/45 dark:bg-amber-950/15 border border-amber-200/60 dark:border-amber-800/35 flex flex-wrap items-center justify-between gap-2 transition-all duration-150 ease-out animate-drawer-in"
         >
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:w-full">
             <div className="inline-flex items-center gap-1.5 pr-1 shrink-0">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="text-xs font-semibold text-stone-800 dark:text-[#F1F5F3] whitespace-nowrap">
@@ -1622,7 +1622,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               type="button"
               onClick={() => handleSelectAttentionFilter('all_urgent')}
               aria-pressed={attentionFilter === 'all_urgent'}
-              className={`h-8 px-2.5 text-xs font-medium rounded-full border transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap inline-flex items-center gap-1 ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-full border transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                 attentionFilter === 'all_urgent'
                   ? 'border-stone-900 bg-stone-900 text-white dark:border-[#10B981] dark:bg-[#10B981] dark:text-[#042419]'
                   : 'border-slate-200/80 dark:border-emerald-950/80 bg-white/90 dark:bg-[#131D18] text-stone-700 dark:text-[#D5DFDA] hover:bg-stone-100 dark:hover:bg-[#18251F]'
@@ -1637,7 +1637,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 type="button"
                 onClick={() => handleSelectAttentionFilter('out')}
                 aria-pressed={attentionFilter === 'out'}
-                className={`h-8 px-2.5 text-xs font-medium rounded-full border transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap inline-flex items-center gap-1 ${
+                className={`h-8 px-2.5 text-xs font-medium rounded-full border transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                   attentionFilter === 'out'
                     ? 'border-red-600 bg-red-600 text-white dark:border-red-500 dark:bg-red-500 dark:text-white'
                     : 'border-red-200/70 dark:border-red-500/35 bg-red-50/80 dark:bg-red-950/35 text-red-700 dark:text-red-200 hover:bg-red-100/80 dark:hover:bg-red-950/60'
@@ -1653,7 +1653,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 type="button"
                 onClick={() => handleSelectAttentionFilter('low')}
                 aria-pressed={attentionFilter === 'low'}
-                className={`h-8 px-2.5 text-xs font-medium rounded-full border transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap inline-flex items-center gap-1 ${
+                className={`h-8 px-2.5 text-xs font-medium rounded-full border transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                   attentionFilter === 'low'
                     ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-500 dark:text-stone-950'
                     : 'border-amber-200/70 dark:border-amber-500/35 bg-amber-50/80 dark:bg-amber-950/35 text-amber-800 dark:text-amber-200 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
@@ -1813,12 +1813,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Right Side: Compact Segmented Item-Type Tabs */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="min-w-0 max-w-full overflow-x-auto">
+          <div className="flex items-center gap-2 flex-wrap max-md:w-full">
+            <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar max-md:w-full">
               <div
                 role="tablist"
                 aria-label={isKm ? 'ក្រុមស្តុកទំនិញ' : 'Inventory tiers'}
-                className="inline-flex items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-xl"
+                className="inline-flex flex-nowrap items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-xl"
               >
                 {(
                   [
@@ -1896,11 +1896,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   allLabel={t.common.all}
                 />
 
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 max-md:w-full">
                   <span className="text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] w-16 shrink-0">
                     {t.common.status}
                   </span>
-                  <div className="flex flex-nowrap items-center gap-2 overflow-x-auto min-w-0 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1 py-0.5 max-md:pr-2">
                     {(
                       [
                         ['all', t.common.all],

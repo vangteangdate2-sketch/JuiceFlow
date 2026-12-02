@@ -398,13 +398,14 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [posSearch, setPosSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | ProductType>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProductCategory>('all');
-  const { filtersOpen, toggleFilters } = useFilterVisibility();
+  const { filtersOpen, toggleFilters } = useFilterVisibility({ collapseOnMobile: true });
   const activeFilterCount =
     (categoryFilter !== 'all' ? 1 : 0) + (typeFilter !== 'ALL' ? 1 : 0);
 
   // Right checkout panel progressive disclosure states
   const [orderDetailsOpen, setOrderDetailsOpen] = useState(false);
   const [showMargins, setShowMargins] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
 
   const [cart, setCart] = useState<Record<string, CartEntry>>({});
   const [cartTxId, setCartTxId] = useState<string>(() => generateId('sale'));
@@ -515,6 +516,16 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
   const cartTotal = useMemo(() => cartLines.reduce((s, l) => s + l.lineTotal, 0), [cartLines]);
   const cartCogs = useMemo(() => cartLines.reduce((s, l) => s + l.lineCogs, 0), [cartLines]);
+  const cartItemCount = useMemo(
+    () => cartLines.reduce((s, l) => s + l.quantity, 0),
+    [cartLines]
+  );
+
+  useEffect(() => {
+    if (cartLines.length === 0 && mobileCartOpen) {
+      setMobileCartOpen(false);
+    }
+  }, [cartLines.length, mobileCartOpen]);
 
   const posExchangeRate = useMemo(() => {
     const rate = Number(settings.posExchangeRate);
@@ -987,6 +998,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
       }
 
       setCashModalOpen(false);
+      setMobileCartOpen(false);
       setShowUsdTender(false);
       setCart({});
       setCartTxId(generateId('sale'));
@@ -1202,13 +1214,14 @@ export const SalesView: React.FC<SalesViewProps> = ({
       {subTab === 'pos' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Product Grid & Barcode Search */}
-          <div className="lg:col-span-8 space-y-4">
+          <div className="lg:col-span-8 space-y-4 max-md:pb-32">
             {/* Unified Search + Camera & USB/Bluetooth Barcode Scanner */}
-            <div className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-4 sm:p-5 space-y-3 transition-colors">
+            <div className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-4 sm:p-5 max-md:p-3 space-y-3 transition-colors">
               <BarcodeScanner
                 enabled={
                   subTab === 'pos' &&
                   !cashModalOpen &&
+                  !mobileCartOpen &&
                   !variantPickerProduct &&
                   !packPickerProduct &&
                   !receiptSale &&
@@ -1353,11 +1366,11 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     />
 
                     {/* Row 2: Color-Coded Item Type Pills matching Inventory & Products (h-11 = 44px) */}
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 max-md:w-full">
                       <span className="text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] w-16 shrink-0">
                         {isKm ? 'ប្រភេទទំនិញ' : 'Item Type'}
                       </span>
-                      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto min-w-0 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1 py-0.5 max-md:pr-2">
                         {(['ALL', 'PREPARED_TO_ORDER', 'PACKAGED'] as const).map((pt) => {
                           const active = typeFilter === pt;
                           return (
@@ -1404,7 +1417,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
               </div>
             ) : (
               <div
-                className={`grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${
+                className={`grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-md:grid-cols-2 max-md:gap-2.5 ${
                   sidebarCollapsed
                     ? 'lg:grid-cols-3 xl:grid-cols-4'
                     : 'xl:grid-cols-3'
@@ -1491,24 +1504,68 @@ export const SalesView: React.FC<SalesViewProps> = ({
                           src={product.imageUrl}
                           alt={displayName}
                           category={product.category}
-                          className="w-full h-32"
+                          className="w-full h-32 max-md:h-24 max-md:rounded-t-xl"
                         />
 
                         {outBlocked && (
                           <div className="absolute inset-0 flex items-center justify-center bg-stone-900/20 dark:bg-black/45">
-                            <span className="px-3 py-1 rounded-full bg-stone-900/85 dark:bg-red-950/95 text-white dark:text-red-200 border border-transparent dark:border-red-500/50 text-xs font-semibold tracking-wide shadow-xs">
+                            <span className="px-3 py-1 max-md:px-2 max-md:py-0.5 rounded-full bg-stone-900/85 dark:bg-red-950/95 text-white dark:text-red-200 border border-transparent dark:border-red-500/50 text-xs max-md:text-[10px] font-semibold tracking-wide shadow-xs">
                               {isKm ? 'អស់ពីស្តុក' : 'Out of Stock'}
                             </span>
                           </div>
                         )}
 
                         {!outBlocked && qtyInCart > 0 && (
-                          <span className="absolute top-2 right-2 bg-[#0D5C3E] text-white dark:bg-[#064E3B] dark:text-[#6EE7B7] dark:border dark:border-[#10B981]/50 font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-xs">
-                            {isKm ? `${qtyInCart} ក្នុងកន្ត្រក` : `${qtyInCart} in cart`}
+                          <span className="absolute top-2 right-2 max-md:top-1.5 max-md:right-1.5 bg-[#0D5C3E] text-white dark:bg-[#064E3B] dark:text-[#6EE7B7] dark:border dark:border-[#10B981]/50 font-mono-num text-[11px] max-md:text-[10px] font-semibold px-2.5 py-0.5 max-md:px-2 rounded-full shadow-xs">
+                            <span className="hidden md:inline">
+                              {isKm ? `${qtyInCart} ក្នុងកន្ត្រក` : `${qtyInCart} in cart`}
+                            </span>
+                            <span className="md:hidden">{qtyInCart}×</span>
                           </span>
                         )}
                       </div>
-                      <div className="p-3">
+
+                      {/* Compact Phone POS Card Body (< 768px ONLY) */}
+                      <div className="md:hidden p-2.5">
+                        <h3 className="font-display text-xs font-semibold text-stone-900 dark:text-[#F1F5F3] truncate leading-snug">
+                          {displayName}
+                        </h3>
+                        <div className="mt-1.5 flex items-center justify-between gap-1.5 min-w-0">
+                          <span className="font-mono-num tabular-nums text-xs font-bold text-[#0D5C3E] dark:text-[#34D399] truncate">
+                            {hasMultiVariants || (isCartonOnly && sellablePacks.length > 1)
+                              ? `${formatKhr(minPrice)}+`
+                              : formatKhr(minPrice)}
+                          </span>
+                          {atStockLimit ? (
+                            <span className="shrink-0 font-mono-num tabular-nums text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-700/40 whitespace-nowrap">
+                              {isKm ? 'អតិបរមា' : 'Max'}
+                            </span>
+                          ) : (
+                            availability.availableUnits !== null && (
+                              <span
+                                className={`shrink-0 font-mono-num tabular-nums text-[10px] font-semibold px-1.5 py-0.5 rounded-full border whitespace-nowrap ${
+                                  availability.status === 'out'
+                                    ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-[#F87171] border-red-200/70 dark:border-red-800/50'
+                                    : availability.status === 'low'
+                                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-700/40'
+                                      : 'bg-emerald-50/80 dark:bg-[#064E3B]/60 text-[#0D5C3E] dark:text-[#6EE7B7] border-emerald-200/60 dark:border-[#10B981]/35'
+                                }`}
+                              >
+                                {availability.status === 'out'
+                                  ? isKm
+                                    ? 'អស់ស្តុក'
+                                    : 'Out'
+                                  : product.productType === 'PREPARED_TO_ORDER'
+                                    ? `~${availability.availableUnits}`
+                                    : `${availability.availableUnits} pcs`}
+                              </span>
+                            )
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Tablet & Desktop POS Card Body (>= 768px, unchanged) */}
+                      <div className="hidden md:block p-3">
                         <div className="flex items-start justify-between gap-2 text-[11px]">
                           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span
@@ -1597,10 +1654,10 @@ export const SalesView: React.FC<SalesViewProps> = ({
             )}
           </div>
 
-          {/* Pinned Right-Hand "Current Order" Checkout Panel (4-region layout keeps Total & 48px Charge CTA permanently pinned) */}
+          {/* Pinned Right-Hand "Current Order" Checkout Panel (Tablet & Desktop >= 768px) */}
           <form
             onSubmit={handleCheckout}
-            className="lg:col-span-4 bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl flex flex-col overflow-hidden lg:sticky lg:top-[80px] lg:h-[calc(100vh-96px)] transition-colors"
+            className="hidden md:flex lg:col-span-4 bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl flex-col overflow-hidden lg:sticky lg:top-[80px] lg:h-[calc(100vh-96px)] transition-colors"
           >
             {/* Region 1: Pinned Panel Header */}
             <div className="px-4 sm:px-5 py-2.5 border-b border-stone-200 dark:border-[#24352C] flex items-center justify-between gap-2 shrink-0">
@@ -1972,6 +2029,254 @@ export const SalesView: React.FC<SalesViewProps> = ({
               </button>
             </div>
           </form>
+
+          {/* Mobile Sticky Bottom Cart Bar (< 768px ONLY, directly above bottom nav) */}
+          {cartLines.length > 0 && (
+            <div className="md:hidden fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 print:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileCartOpen(true)}
+                className="w-full h-12 px-4 rounded-xl bg-[#0D5C3E] hover:bg-[#0A4A31] dark:bg-[#10B981] dark:hover:bg-[#34D399] text-white dark:text-[#042419] shadow-lg shadow-emerald-950/20 dark:shadow-black/45 flex items-center justify-between gap-2 transition-all duration-150 active:scale-[0.98]"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0 text-sm font-bold truncate">
+                  <ShoppingBag className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    {isKm
+                      ? `មើលកន្ត្រក · ${cartItemCount} មុខ`
+                      : `View Cart · ${cartItemCount} ${cartItemCount === 1 ? 'item' : 'items'}`}
+                  </span>
+                </span>
+                <span className="font-mono-num tabular-nums text-sm font-bold shrink-0">
+                  {formatKhr(cartTotal)}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Mobile Portaled Slide-Up Checkout Sheet (< 768px ONLY) */}
+          {mobileCartOpen && cartLines.length > 0 && (
+            <ModalPortal>
+              <div
+                className="md:hidden fixed inset-0 z-40 flex items-end bg-slate-950/40 dark:bg-black/65 backdrop-blur-xs animate-backdrop"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget && !submitting) {
+                    setMobileCartOpen(false);
+                  }
+                }}
+              >
+                <form
+                  onSubmit={handleCheckout}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={t.sales.cartTitle}
+                  className="w-full max-h-[88dvh] flex flex-col bg-white dark:bg-[#131D18] border-t border-stone-200 dark:border-[#24352C] rounded-t-3xl overflow-hidden shadow-2xl animate-sheet-up pb-[env(safe-area-inset-bottom)]"
+                >
+                  {/* Drag Handle */}
+                  <div className="pt-2.5 pb-1 flex justify-center shrink-0">
+                    <span className="w-10 h-1.5 rounded-full bg-stone-300 dark:bg-[#2C4035]" />
+                  </div>
+
+                  {/* Sheet Header */}
+                  <div className="px-4 py-2 border-b border-stone-200 dark:border-[#24352C] flex items-center justify-between gap-2 shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ShoppingBag className="w-4 h-4 text-[#0D5C3E] dark:text-[#10B981] shrink-0" />
+                      <h2 className="font-display text-base font-bold text-stone-900 dark:text-[#F1F5F3] truncate">
+                        {t.sales.cartTitle}
+                      </h2>
+                      <span className="font-mono-num text-xs font-semibold text-[#0D5C3E] dark:text-[#6EE7B7] bg-[#E6F2ED] dark:bg-[#064E3B] px-2 py-0.5 rounded-full shrink-0">
+                        {cartItemCount}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const prevCart = { ...cart };
+                          const prevCashUsd = cashUsdInput;
+                          const prevCashKhr = cashKhrInput;
+                          const itemCount = cartItemCount;
+                          const totalSnapshot = cartTotal;
+
+                          setCart({});
+                          setMobileCartOpen(false);
+                          setCashUsdInput('');
+                          setCashKhrInput('');
+                          setCheckoutError(null);
+                          setCheckoutShortages([]);
+
+                          showUndoToast({
+                            message: isKm
+                              ? `បានសម្អាតការកុម្ម៉ង់ (${itemCount} មុខ)`
+                              : `Cleared cart (${itemCount} ${itemCount === 1 ? 'item' : 'items'})`,
+                            detail: formatKhr(totalSnapshot),
+                            onUndo: () => {
+                              setCart(prevCart);
+                              setCashUsdInput(prevCashUsd);
+                              setCashKhrInput(prevCashKhr);
+                              setCheckoutError(null);
+                              setCheckoutShortages([]);
+                            },
+                          });
+                        }}
+                        className="h-11 px-2.5 text-xs font-medium text-stone-500 dark:text-[#94A39B] hover:text-red-700 dark:hover:text-[#F87171] rounded-lg transition-colors"
+                      >
+                        {isKm ? 'សម្អាត' : 'Clear'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileCartOpen(false)}
+                        aria-label={t.common.close}
+                        className="w-11 h-11 inline-flex items-center justify-center rounded-xl text-stone-500 dark:text-[#94A39B] hover:bg-stone-100 dark:hover:bg-[#1F3028] transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Scrollable Cart Line Items */}
+                  <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2 space-y-3">
+                    <ul className="divide-y divide-stone-100 dark:divide-[#24352C]">
+                      {cartLines.map(({ key, product, variant, pack, unitPrice, quantity, lineTotal }) => {
+                        const incCheck = canAddToCart(product.id, variant?.id, 1, pack?.id);
+                        return (
+                          <li key={key} className="py-2.5 flex items-center justify-between gap-2.5">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-stone-900 dark:text-[#F1F5F3] truncate">
+                                {getLocalizedName(product.name, product.nameVi)}
+                                {pack ? (
+                                  <span className="text-sky-700 dark:text-sky-400 font-normal">
+                                    {' '}
+                                    ({pack.label})
+                                  </span>
+                                ) : variant ? (
+                                  <span className="text-stone-500 dark:text-[#94A39B] font-normal">
+                                    {' '}
+                                    ({getLocalizedName(variant.name, variant.nameVi)})
+                                  </span>
+                                ) : null}
+                              </p>
+                              <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums mt-0.5">
+                                <span>
+                                  {formatKhr(unitPrice)} × {quantity}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-stone-900 dark:text-[#F1F5F3]">
+                                  {formatKhr(lineTotal)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="inline-flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(key, -1)}
+                                aria-label="Decrease quantity"
+                                className="w-11 h-11 inline-flex items-center justify-center border border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] text-stone-700 dark:text-[#F1F5F3] active:scale-[0.94] rounded-xl"
+                              >
+                                <Minus className="w-4 h-4" />
+                              </button>
+                              <span className="font-mono-num tabular-nums text-xs font-bold text-stone-900 dark:text-[#F1F5F3] min-w-[22px] text-center">
+                                {quantity}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!incCheck.allowed}
+                                onClick={() => updateCartQty(key, 1)}
+                                aria-label="Increase quantity"
+                                className="w-11 h-11 inline-flex items-center justify-center border border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] text-stone-700 dark:text-[#F1F5F3] disabled:opacity-35 disabled:cursor-not-allowed active:scale-[0.94] rounded-xl"
+                              >
+                                <Plus className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    {(liveStockValidation.shortages.length > 0 || checkoutError) && (
+                      <div
+                        role="alert"
+                        className={`p-3 rounded-lg border text-xs space-y-1.5 ${
+                          settings.allowNegativeStock && !checkoutError
+                            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
+                            : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-500/40 text-red-900 dark:text-red-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          <span className="leading-snug">
+                            {checkoutError ||
+                              (isKm
+                                ? 'ស្តុកមិនគ្រប់គ្រាន់ — មិនអាចគិតប្រាក់បានទេ'
+                                : 'Insufficient stock — checkout blocked')}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Sheet Checkout Footer */}
+                  <div className="shrink-0 border-t border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#131D18] px-4 py-3 space-y-2.5">
+                    {/* Payment Method Selector */}
+                    <div
+                      className="grid grid-cols-4 gap-1.5"
+                      role="radiogroup"
+                      aria-label={t.common.payment}
+                    >
+                      {(['cash', 'khqr', 'aba', 'wing'] as PaymentMethod[]).map((pm) => {
+                        const selected = paymentMethod === pm;
+                        return (
+                          <button
+                            key={pm}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => setPaymentMethod(pm)}
+                            className={`h-11 px-1.5 text-xs font-semibold rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap truncate ${
+                              selected
+                                ? 'border-[#0D5C3E] bg-[#E6F2ED] text-[#0D5C3E] dark:border-[#10B981] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
+                                : 'border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] text-stone-700 dark:text-[#F1F5F3]'
+                            }`}
+                          >
+                            {t.paymentMethods[pm]}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Total Row */}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3]">
+                        {t.common.total}
+                      </span>
+                      <div className="text-right">
+                        <span className="font-mono-num tabular-nums text-xl font-bold text-stone-900 dark:text-[#F1F5F3] leading-none">
+                          {formatKhr(cartTotal)}
+                        </span>
+                        <span className="block font-mono-num tabular-nums text-[11px] text-stone-400 dark:text-[#94A39B] mt-0.5">
+                          {formatUsdRef(cartTotal, isCashSelected ? posExchangeRate : settings.usdRate)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Charge CTA */}
+                    <button
+                      type="submit"
+                      disabled={cartLines.length === 0 || submitting || !liveStockValidation.ok}
+                      className="w-full h-12 px-4 text-sm font-bold text-white dark:text-[#042419] bg-[#0D5C3E] hover:bg-[#0A4A31] dark:bg-[#10B981] dark:hover:bg-[#34D399] disabled:opacity-45 disabled:cursor-not-allowed rounded-xl transition-all active:scale-[0.98] whitespace-nowrap font-mono-num tabular-nums"
+                    >
+                      {submitting
+                        ? isKm
+                          ? 'កំពុងកត់ត្រាការលក់...'
+                          : 'Recording Sale...'
+                        : isKm
+                          ? `គិតប្រាក់ ${formatKhr(cartTotal)}`
+                          : `Charge ${formatKhr(cartTotal)}`}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </ModalPortal>
+          )}
         </div>
       ) : (
         /* Sales Ledger Tab */
@@ -1988,7 +2293,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:w-full">
               {(['all', 'cash', 'khqr', 'aba', 'wing'] as const).map((pm) => (
                 <button
                   key={pm}

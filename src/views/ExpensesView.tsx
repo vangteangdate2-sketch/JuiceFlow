@@ -508,11 +508,11 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         </div>
       </div>
 
-      {/* 3-Column Summary Strip */}
-      <div className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 dark:divide-[#24352C]">
-        <div className="p-5">
+      {/* 3-Column Summary Strip (2-col paired cards on <768px, 3-col divided strip on >=768px) */}
+      <div className="md:bg-white md:dark:bg-[#131D18] md:border md:border-stone-200 md:dark:border-[#24352C] md:rounded-xl grid grid-cols-1 sm:grid-cols-3 md:divide-y-0 md:divide-x md:divide-stone-200 md:dark:divide-[#24352C] max-md:grid-cols-2 max-md:gap-2.5">
+        <div className="p-5 max-md:p-3.5 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ចំណាយប្រតិបត្តិការ (P&L)' : 'Operating Expenses (P&L)'}
             </p>
             <InfoHint
@@ -525,17 +525,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               }
             />
           </div>
-          <p className="mt-1.5 font-mono-num text-2xl font-semibold text-stone-900 dark:text-[#F1F5F3]">
+          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(totals.operating)}
           </p>
-          <p className="mt-1 text-xs text-stone-400 dark:text-[#94A39B] font-mono-num">
+          <p className="mt-1 text-xs max-md:text-[11px] text-stone-400 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {formatUsdRef(totals.operating, usdRate)}
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 max-md:p-3.5 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ទិញបញ្ចូលស្តុក (សម្រាប់លំហូរសាច់ប្រាក់)' : 'Inventory Purchases (Cash Flow Only)'}
             </p>
             <InfoHint
@@ -550,17 +550,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               }
             />
           </div>
-          <p className="mt-1.5 font-mono-num text-2xl font-semibold text-stone-900 dark:text-[#F1F5F3]">
+          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(totals.stockPurchasesTotal)}
           </p>
-          <p className="mt-1 text-xs text-stone-400 dark:text-[#94A39B] font-mono-num">
+          <p className="mt-1 text-xs max-md:text-[11px] text-stone-400 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {formatUsdRef(totals.stockPurchasesTotal, usdRate)}
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 max-md:p-3.5 max-md:col-span-2 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {t.expenses.householdTotal}
             </p>
             <InfoHint
@@ -573,12 +573,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               }
             />
           </div>
-          <p className="mt-1.5 font-mono-num text-2xl font-semibold text-stone-900 dark:text-[#F1F5F3]">
-            {formatKhr(totals.household)}
-          </p>
-          <p className="mt-1 text-xs text-stone-400 dark:text-[#94A39B] font-mono-num">
-            {formatUsdRef(totals.household, usdRate)}
-          </p>
+          <div className="max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-2">
+            <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+              {formatKhr(totals.household)}
+            </p>
+            <p className="mt-1 text-xs max-md:text-[11px] text-stone-400 dark:text-[#94A39B] font-mono-num tabular-nums shrink-0">
+              {formatUsdRef(totals.household, usdRate)}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -651,12 +653,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Right Side: Compact Segmented Scope Tabs & Primary Action */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="min-w-0 max-w-full overflow-x-auto">
+          <div className="flex items-center gap-2 flex-wrap max-md:w-full">
+            <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar max-md:flex-1">
               <div
                 role="tablist"
                 aria-label={t.expenses.scopeLabel}
-                className="inline-flex items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-xl"
+                className="inline-flex flex-nowrap items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-xl"
               >
                 {(
                   [
@@ -728,11 +730,11 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           }`}
         >
           <div className="overflow-hidden">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 max-md:w-full">
               <span className="text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] w-16 shrink-0">
                 {t.expenses.categoryLabel}
               </span>
-              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto min-w-0 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1 py-0.5 max-md:pr-2">
                 <button
                   type="button"
                   onClick={() => setCategoryFilter('all')}
@@ -779,8 +781,91 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             {t.expenses.emptyExpenses}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <>
+            {/* Mobile Minimalist Expense Card List (< 768px ONLY, eliminates horizontal clipping) */}
+            <div className="md:hidden divide-y divide-stone-100 dark:divide-[#1F3028]">
+              {filtered.map((exp) => {
+                const isInvPurchase = isLegacyInventoryPurchaseExpense(exp);
+                const isHighlighted = highlightedExpenseId === exp.id;
+                const scopeTag =
+                  exp.scope === 'household'
+                    ? t.expenses.scopeHousehold
+                    : isInvPurchase
+                      ? isKm
+                        ? 'ទិញស្តុក'
+                        : 'Stock Purchase'
+                      : t.expenses.scopeBusiness;
+                return (
+                  <div
+                    key={exp.id}
+                    className={`px-3.5 py-3 flex items-center justify-between gap-2.5 transition-colors ${
+                      isHighlighted
+                        ? 'bg-emerald-50/90 dark:bg-[#064E3B]/45 ring-2 ring-inset ring-[#10B981]/60'
+                        : ''
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-stone-900 dark:text-[#F1F5F3] truncate">
+                        {exp.title}
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold shrink-0 whitespace-nowrap ${
+                            exp.scope === 'household'
+                              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-700/40'
+                              : isInvPurchase
+                                ? 'bg-emerald-50 dark:bg-[#064E3B]/60 text-emerald-800 dark:text-[#6EE7B7] border border-emerald-200/70 dark:border-[#10B981]/35'
+                                : 'bg-stone-100 dark:bg-[#18251F] text-stone-700 dark:text-[#D5DFDA] border border-stone-200/70 dark:border-[#24352C]'
+                          }`}
+                        >
+                          {t.expenseCategories[exp.category]}
+                        </span>
+                        <span className="text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
+                          {scopeTag} · <span className="font-mono-num">{exp.expenseDate}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center gap-1.5">
+                      <div className="text-right font-mono-num tabular-nums">
+                        <span className="block text-sm font-semibold text-stone-900 dark:text-[#F1F5F3] whitespace-nowrap">
+                          {formatKhr(exp.amountKhr)}
+                        </span>
+                        <span className="block text-[11px] text-stone-400 dark:text-[#94A39B] whitespace-nowrap">
+                          {formatUsdRef(exp.amountKhr, usdRate)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        data-row-menu-trigger="true"
+                        aria-haspopup="menu"
+                        aria-expanded={openMenuExpenseId === exp.id}
+                        aria-label={
+                          isKm
+                            ? `សកម្មភាពសម្រាប់ ${exp.title}`
+                            : `Actions for ${exp.title}`
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleRowActionMenu(exp.id, e.currentTarget);
+                        }}
+                        className={`w-10 h-10 inline-flex items-center justify-center rounded-xl border transition-all duration-150 active:scale-95 shrink-0 ${
+                          openMenuExpenseId === exp.id
+                            ? 'bg-[#E6F2ED] border-[#0F5C43]/40 text-[#0F5C43] dark:bg-[#064E3B] dark:border-[#10B981]/50 dark:text-[#6EE7B7]'
+                            : 'bg-white dark:bg-[#18251F] border-stone-200 dark:border-[#24352C] text-stone-600 dark:text-[#D5DFDA]'
+                        }`}
+                      >
+                        <MoreVertical className="w-4 h-4 shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tablet & Desktop Horizontal Table (>= 768px, unchanged) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-stone-200 dark:border-[#24352C] text-xs text-stone-500 dark:text-[#94A39B] bg-stone-50/70 dark:bg-[#18251F]/80">
                   <th className="py-3 px-5 font-medium">{t.common.date}</th>
@@ -892,7 +977,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 

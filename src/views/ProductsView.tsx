@@ -1084,12 +1084,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           </div>
 
           {/* Right Side: Segmented Item-Type Tabs & Compact Grid / Table Switcher */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="min-w-0 max-w-full overflow-x-auto">
+          <div className="flex items-center gap-2 flex-wrap max-md:w-full">
+            <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar max-md:w-full">
               <div
                 role="tablist"
                 aria-label={isKm ? 'ប្រភេទផលិតផល' : 'Product types'}
-                className="inline-flex items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-xl"
+                className="inline-flex flex-nowrap items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-xl"
               >
                 {(
                   [
@@ -1142,11 +1142,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </div>
             </div>
 
-            {/* Compact Grid / Table Icon Switcher */}
+            {/* Compact Grid / Table Icon Switcher (Tablet & Desktop >= 768px) */}
             <div
               role="group"
               aria-label={isKm ? 'របៀបបង្ហាញបញ្ជី' : 'Catalog layout view'}
-              className="inline-flex items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-lg shrink-0"
+              className="hidden md:inline-flex items-center gap-0.5 h-11 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-slate-200/60 dark:border-emerald-950/60 rounded-lg shrink-0"
             >
               <button
                 type="button"
@@ -1211,10 +1211,165 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             {t.products.emptyDesc}
           </p>
         </div>
-      ) : viewMode === 'table' ? (
-        /* 5-COLUMN ALIGNED TABLE VIEW WITH COMPACT FLOATING ROW MENU */
-        <div className="w-full max-w-full bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl overflow-hidden">
-          <div className="w-full overflow-x-auto">
+      ) : (
+        <>
+          {/* Compact Mobile Product Rows (< 768px ONLY, 5-6 items per screen) */}
+          <div className="md:hidden space-y-2">
+            {filteredProducts.map((product) => {
+              const firstVariant = product.variants?.[0];
+              const isDirectStock = product.productType === 'PACKAGED';
+              const sellablePacks = isDirectStock ? getSellableProductPacks(product) : [];
+              const singleAllowed = isSingleUnitSaleAllowed(product);
+              const isCartonOnly = isDirectStock && !singleAllowed && sellablePacks.length > 0;
+              const primaryPack = isCartonOnly ? sellablePacks[0] : undefined;
+              const basePrice = primaryPack
+                ? primaryPack.priceKhr
+                : firstVariant
+                  ? firstVariant.priceKhr
+                  : product.priceKhr;
+              const displayPrice =
+                isCartonOnly && primaryPack
+                  ? formatKhr(primaryPack.priceKhr)
+                  : product.variants && product.variants.length > 1
+                    ? `${formatKhr(Math.min(...product.variants.map((v) => v.priceKhr)))}+`
+                    : formatKhr(basePrice);
+              const displayName = getLocalizedName(product.name, product.nameVi);
+              const isLowStock = isDirectStock && product.stockQty <= product.reorderLevel;
+              const isSelected = activeSelectedIds.has(product.id);
+              const isHighlighted = highlightedProductId === product.id;
+              const isMenuOpen = openMenuProductId === product.id;
+              const catItem = getCategoryById(
+                resolveProductCategoryId(product, categories),
+                categories
+              );
+
+              return (
+                <div
+                  key={product.id}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('button, select, input, a')) return;
+                    if (selectMode) {
+                      toggleSelectItem(product.id);
+                    } else {
+                      openEdit(product);
+                    }
+                  }}
+                  className={`rounded-xl p-2.5 flex items-center gap-3 transition-all duration-150 cursor-pointer ${
+                    isHighlighted
+                      ? 'bg-emerald-50/60 dark:bg-[#064E3B]/35 border-2 border-[#10B981]'
+                      : isSelected
+                        ? 'bg-emerald-50/40 dark:bg-[#0B2E23] border-2 border-[#0F5C43] dark:border-[#10B981]'
+                        : 'bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C]'
+                  }`}
+                >
+                  {selectMode && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSelectItem(product.id)}
+                      aria-pressed={isSelected}
+                      aria-label={isSelected ? `Deselect ${displayName}` : `Select ${displayName}`}
+                      className="w-9 h-9 inline-flex items-center justify-center rounded-lg shrink-0"
+                    >
+                      <span
+                        className={`w-5 h-5 rounded flex items-center justify-center border transition-colors ${
+                          isSelected
+                            ? 'bg-[#0F5C43] border-[#0F5C43] text-white dark:bg-[#10B981] dark:border-[#10B981] dark:text-[#042419]'
+                            : 'bg-white dark:bg-[#131D18] border-stone-300 dark:border-[#344E41]'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </span>
+                    </button>
+                  )}
+
+                  {/* 56x56px Rounded Thumbnail */}
+                  <div className="relative w-14 h-14 rounded-lg overflow-hidden shrink-0">
+                    <ProductPhoto
+                      src={product.imageUrl}
+                      alt={displayName}
+                      category={product.category}
+                      className={`w-14 h-14 rounded-lg ${!product.active ? 'opacity-50 grayscale' : ''}`}
+                    />
+                  </div>
+
+                  {/* Center: Name + Category + Stock */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h3 className="font-display text-sm font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+                        {displayName}
+                      </h3>
+                      {!product.active && (
+                        <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-stone-100 dark:bg-[#18251F] text-stone-500 dark:text-[#94A39B]">
+                          {isKm ? 'បានលាក់' : 'Hidden'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
+                      <span className="truncate">{getCategoryDisplayName(catItem, isKm)}</span>
+                      <span aria-hidden="true" className="shrink-0 text-stone-300 dark:text-[#344E41]">
+                        ·
+                      </span>
+                      {isDirectStock ? (
+                        <span
+                          className={`font-mono-num tabular-nums font-semibold shrink-0 whitespace-nowrap ${
+                            product.stockQty <= 0
+                              ? 'text-red-600 dark:text-[#F87171]'
+                              : isLowStock
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-[#0F5C43] dark:text-[#34D399]'
+                          }`}
+                        >
+                          {formatQty(product.stockQty, product.unit)}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 whitespace-nowrap">
+                          {product.variants && product.variants.length > 0
+                            ? `${product.variants.length} ${isKm ? 'ទំហំ' : 'sizes'}`
+                            : t.productTypes[product.productType]}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: KHR Price + Actions Trigger */}
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    <div className="text-right">
+                      <span className="block font-mono-num tabular-nums text-sm font-bold text-[#0F5C43] dark:text-[#34D399] whitespace-nowrap">
+                        {displayPrice}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      data-row-menu-trigger="true"
+                      aria-haspopup="menu"
+                      aria-expanded={isMenuOpen}
+                      aria-label={
+                        isKm ? `សកម្មភាពសម្រាប់ ${displayName}` : `Actions for ${displayName}`
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleRowActionMenu(product.id, e.currentTarget);
+                      }}
+                      className={`w-10 h-10 inline-flex items-center justify-center rounded-xl border transition-all duration-150 active:scale-95 shrink-0 ${
+                        isMenuOpen
+                          ? 'bg-[#E6F2ED] border-[#0F5C43]/40 text-[#0F5C43] dark:bg-[#064E3B] dark:border-[#10B981]/50 dark:text-[#6EE7B7]'
+                          : 'bg-white dark:bg-[#18251F] border-stone-200 dark:border-[#24352C] text-stone-600 dark:text-[#D5DFDA]'
+                      }`}
+                    >
+                      <MoreVertical className="w-4 h-4 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tablet & Desktop Catalog Table / Grid (>= 768px, unchanged) */}
+          <div className="hidden md:block">
+            {viewMode === 'table' ? (
+              /* 5-COLUMN ALIGNED TABLE VIEW WITH COMPACT FLOATING ROW MENU */
+              <div className="w-full max-w-full bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl overflow-hidden">
+                <div className="w-full overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-stone-200 dark:border-[#24352C] text-xs text-stone-500 dark:text-[#94A39B] bg-stone-50 dark:bg-[#18251F]">
@@ -2221,6 +2376,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             );
           })}
         </div>
+            )}
+          </div>
+        </>
       )}
 
       {/* Sticky Bottom Bulk Action Bar (visible while Select Mode is active) */}

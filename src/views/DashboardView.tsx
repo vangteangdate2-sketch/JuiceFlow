@@ -700,12 +700,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
       {/* 3. 4 CLEAN PRIMARY KPI CARDS (WITH <InfoHint> TRIGGERS)            */}
       {/* ================================================================== */}
       <section aria-label={isKm ? 'តួលេខសំខាន់ថ្ងៃនេះ' : "Today's Key Metrics"}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-2.5">
           {/* KPI 1: Today's Revenue */}
-          <div className="pos-lift bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-5 flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between gap-2">
+          <div className="pos-lift bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-5 max-md:p-3.5 flex flex-col justify-between gap-3 max-md:gap-2 min-w-0">
+            <div className="flex items-center justify-between gap-2 max-md:gap-1 min-w-0">
               <div className="flex items-center gap-1 min-w-0">
-                <p className="text-xs font-semibold text-stone-500 dark:text-[#94A39B] truncate">
+                <p className="text-xs max-md:text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] truncate">
                   {isKm ? 'ចំណូលថ្ងៃនេះ' : "Today's Revenue"}
                 </p>
                 <InfoHint
@@ -718,42 +718,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                   }
                 />
               </div>
-              <span className="font-mono-num text-[11px] font-medium text-stone-400 dark:text-[#94A39B] whitespace-nowrap">
+              <span className="font-mono-num tabular-nums text-[11px] max-md:text-[10px] font-medium text-stone-400 dark:text-[#94A39B] whitespace-nowrap shrink-0">
                 {todayReport.completedOrderCount} {isKm ? 'វិក្កយបត្រ' : 'orders'}
               </span>
             </div>
 
-            <div>
-              <p className="font-mono-num text-2xl sm:text-[26px] font-bold text-stone-900 dark:text-[#F1F5F3] tracking-tight">
+            <div className="min-w-0">
+              <p className="font-mono-num tabular-nums text-2xl sm:text-[26px] max-md:text-lg max-md:leading-tight font-bold text-stone-900 dark:text-[#F1F5F3] tracking-tight truncate">
                 {formatKhr(todayReport.netRevenueKhr)}
               </p>
-              <p className="mt-1 font-mono-num text-xs text-stone-500 dark:text-[#94A39B]">
+              <p className="mt-1 font-mono-num tabular-nums text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
                 {formatUsdRef(todayReport.netRevenueKhr, settings.usdRate)}
               </p>
             </div>
 
-            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center gap-1.5 text-xs font-medium">
+            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center gap-1.5 text-xs max-md:text-[11px] font-medium min-w-0">
               {revenueDelta.kind === 'up' ? (
-                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-[#34D399]">
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-[#34D399] truncate">
                   <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-                  {revenueDelta.label}
+                  <span className="truncate">{revenueDelta.label}</span>
                 </span>
               ) : revenueDelta.kind === 'down' ? (
-                <span className="inline-flex items-center gap-1 text-red-600 dark:text-[#F87171]">
+                <span className="inline-flex items-center gap-1 text-red-600 dark:text-[#F87171] truncate">
                   <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
-                  {revenueDelta.label}
+                  <span className="truncate">{revenueDelta.label}</span>
                 </span>
               ) : (
-                <span className="text-stone-500 dark:text-[#94A39B]">{revenueDelta.label}</span>
+                <span className="text-stone-500 dark:text-[#94A39B] truncate">{revenueDelta.label}</span>
               )}
             </div>
           </div>
 
           {/* KPI 2: Est. Gross Profit */}
-          <div className="pos-lift bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-5 flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between gap-2">
+          <div className="pos-lift bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-5 max-md:p-3.5 flex flex-col justify-between gap-3 max-md:gap-2 min-w-0">
+            <div className="flex items-center justify-between gap-2 max-md:gap-1 min-w-0">
               <div className="flex items-center gap-1 min-w-0">
-                <p className="text-xs font-semibold text-stone-500 dark:text-[#94A39B] truncate">
+                <p className="text-xs max-md:text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] truncate">
                   {isKm ? 'ប្រាក់ចំណេញដុលប៉ាន់ស្មាន' : 'Est. Gross Profit'}
                 </p>
                 <InfoHint
@@ -767,7 +767,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 />
               </div>
               <span
-                className={`font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-md border whitespace-nowrap ${
+                className={`font-mono-num tabular-nums text-[11px] max-md:text-[10px] font-semibold px-2 max-md:px-1.5 py-0.5 rounded-md border whitespace-nowrap shrink-0 ${
                   todayReport.grossMarginPct >= 50
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-[#064E3B]/70 dark:text-[#6EE7B7] dark:border-[#10B981]/35'
                     : todayReport.grossMarginPct > 0
@@ -775,13 +775,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                       : 'bg-stone-100 text-stone-600 border-stone-200 dark:bg-[#18251F] dark:text-[#94A39B] dark:border-[#24352C]'
                 }`}
               >
-                {todayReport.grossMarginPct}% {isKm ? 'អត្រា' : 'margin'}
+                {todayReport.grossMarginPct}%
+                <span className="hidden md:inline"> {isKm ? 'អត្រា' : 'margin'}</span>
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <p
-                className={`font-mono-num text-2xl sm:text-[26px] font-bold tracking-tight ${
+                className={`font-mono-num tabular-nums text-2xl sm:text-[26px] max-md:text-lg max-md:leading-tight font-bold tracking-tight truncate ${
                   todayReport.grossProfitKhr >= 0
                     ? 'text-emerald-700 dark:text-[#34D399]'
                     : 'text-red-700 dark:text-[#F87171]'
@@ -789,24 +790,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               >
                 {formatKhr(todayReport.grossProfitKhr)}
               </p>
-              <p className="mt-1 font-mono-num text-xs text-stone-500 dark:text-[#94A39B]">
+              <p className="mt-1 font-mono-num tabular-nums text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
                 {formatUsdRef(todayReport.grossProfitKhr, settings.usdRate)}
               </p>
             </div>
 
-            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center justify-between text-xs text-stone-500 dark:text-[#94A39B] font-mono-num">
-              <span>{isKm ? 'ថ្លៃដើមទំនិញលក់' : 'Item COGS'}</span>
-              <span className="font-medium text-stone-700 dark:text-[#D5DFDA]">
+            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center justify-between gap-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums min-w-0">
+              <span className="truncate">{isKm ? 'ថ្លៃដើមទំនិញលក់' : 'Item COGS'}</span>
+              <span className="font-medium text-stone-700 dark:text-[#D5DFDA] shrink-0">
                 {formatKhr(todayReport.netCogsKhr)}
               </span>
             </div>
           </div>
 
           {/* KPI 3: Today's Expenses */}
-          <div className="pos-lift bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-5 flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between gap-2">
+          <div className="pos-lift bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-5 max-md:p-3.5 flex flex-col justify-between gap-3 max-md:gap-2 min-w-0">
+            <div className="flex items-center justify-between gap-2 max-md:gap-1 min-w-0">
               <div className="flex items-center gap-1 min-w-0">
-                <p className="text-xs font-semibold text-stone-500 dark:text-[#94A39B] truncate">
+                <p className="text-xs max-md:text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] truncate">
                   {isKm ? 'ចំណាយថ្ងៃនេះ' : "Today's Expenses"}
                 </p>
                 <InfoHint
@@ -819,24 +820,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                   }
                 />
               </div>
-              <TrendingUp className="w-4 h-4 text-stone-400 dark:text-[#94A39B] shrink-0" />
+              <TrendingUp className="w-4 h-4 text-stone-400 dark:text-[#94A39B] shrink-0 max-md:w-3.5 max-md:h-3.5" />
             </div>
 
-            <div>
-              <p className="font-mono-num text-2xl sm:text-[26px] font-bold text-stone-900 dark:text-[#F1F5F3] tracking-tight">
+            <div className="min-w-0">
+              <p className="font-mono-num tabular-nums text-2xl sm:text-[26px] max-md:text-lg max-md:leading-tight font-bold text-stone-900 dark:text-[#F1F5F3] tracking-tight truncate">
                 {formatKhr(todayExpensesTotalKhr)}
               </p>
-              <p className="mt-1 font-mono-num text-xs text-stone-500 dark:text-[#94A39B]">
+              <p className="mt-1 font-mono-num tabular-nums text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
                 {formatUsdRef(todayExpensesTotalKhr, settings.usdRate)}
               </p>
             </div>
 
-            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center justify-between gap-2 text-xs font-mono-num">
-              <span className="text-stone-500 dark:text-[#94A39B]">
+            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center justify-between gap-1 text-xs max-md:text-[11px] font-mono-num tabular-nums min-w-0">
+              <span className="text-stone-500 dark:text-[#94A39B] truncate">
                 {isKm ? 'សាច់ប្រាក់សុទ្ធ' : 'Net cash'}
               </span>
               <span
-                className={`font-semibold ${
+                className={`font-semibold shrink-0 ${
                   todayNetCashFlowKhr >= 0
                     ? 'text-emerald-700 dark:text-[#34D399]'
                     : 'text-amber-700 dark:text-amber-300'
@@ -852,14 +853,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('inventory')}
-            className="pos-lift text-left bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] hover:border-stone-300 dark:hover:border-[#344B3F] rounded-xl p-5 flex flex-col justify-between gap-3 transition-colors group"
+            className="pos-lift text-left bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] hover:border-stone-300 dark:hover:border-[#344B3F] rounded-xl p-5 max-md:p-3.5 flex flex-col justify-between gap-3 max-md:gap-2 transition-colors group min-w-0"
           >
-            <div className="flex items-center justify-between gap-2 w-full">
+            <div className="flex items-center justify-between gap-2 max-md:gap-1 w-full min-w-0">
               <div
                 className="flex items-center gap-1 min-w-0"
                 onClick={(e) => e.stopPropagation()}
               >
-                <p className="text-xs font-semibold text-stone-500 dark:text-[#94A39B] truncate">
+                <p className="text-xs max-md:text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] truncate">
                   {isKm ? 'ស្តុកជិតអស់ / អស់ស្តុក' : 'Low / Out of Stock'}
                 </p>
                 <InfoHint
@@ -873,15 +874,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 />
               </div>
               {lowStockList.length > 0 ? (
-                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <AlertTriangle className="w-4 h-4 max-md:w-3.5 max-md:h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               ) : (
-                <PackageCheck className="w-4 h-4 text-emerald-600 dark:text-[#34D399] shrink-0" />
+                <PackageCheck className="w-4 h-4 max-md:w-3.5 max-md:h-3.5 text-emerald-600 dark:text-[#34D399] shrink-0" />
               )}
             </div>
 
-            <div>
+            <div className="min-w-0">
               <p
-                className={`font-mono-num text-2xl sm:text-[26px] font-bold tracking-tight ${
+                className={`font-mono-num tabular-nums text-2xl sm:text-[26px] max-md:text-lg max-md:leading-tight font-bold tracking-tight truncate ${
                   outOfStockCount > 0
                     ? 'text-red-700 dark:text-[#F87171]'
                     : lowStockList.length > 0
@@ -890,11 +891,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 }`}
               >
                 {lowStockList.length}{' '}
-                <span className="text-sm font-sans font-semibold">
+                <span className="text-sm max-md:text-xs font-sans font-semibold">
                   {isKm ? 'មុខ' : lowStockList.length === 1 ? 'item' : 'items'}
                 </span>
               </p>
-              <p className="mt-1 text-xs text-stone-500 dark:text-[#94A39B]">
+              <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
                 {lowStockList.length === 0
                   ? isKm
                     ? 'ស្តុកទំនិញទាំងអស់គ្រប់គ្រាន់'
@@ -905,9 +906,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               </p>
             </div>
 
-            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center justify-between text-xs font-semibold text-[#0F5C43] dark:text-[#34D399]">
-              <span>{isKm ? 'មើលស្តុកទំនិញ' : 'View Inventory'}</span>
-              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+            <div className="pt-2 border-t border-stone-100 dark:border-[#1F3028] flex items-center justify-between text-xs max-md:text-[11px] font-semibold text-[#0F5C43] dark:text-[#34D399] w-full">
+              <span className="truncate">{isKm ? 'មើលស្តុកទំនិញ' : 'View Inventory'}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
         </div>

@@ -103,7 +103,7 @@ export const ReportsView: React.FC = () => {
   const [customStart, setCustomStart] = useState(daysAgoIso(29));
   const [customEnd, setCustomEnd] = useState(todayIso());
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const { filtersOpen, toggleFilters } = useFilterVisibility();
+  const { filtersOpen, toggleFilters } = useFilterVisibility({ collapseOnMobile: true });
 
   useEffect(() => {
     if (
@@ -552,11 +552,11 @@ export const ReportsView: React.FC = () => {
       {/* ================================================================== */}
       <div className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="overflow-x-auto pb-0.5 -mx-1 px-1">
+          <div className="overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1 max-md:w-full">
             <div
               role="tablist"
               aria-label={isKm ? 'ជ្រើសរើសរយៈពេលរបាយការណ៍' : 'Report period'}
-              className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] rounded-xl"
+              className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] rounded-xl"
             >
               {(
                 [
@@ -588,11 +588,11 @@ export const ReportsView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
-            <span className="text-xs font-medium text-stone-500 dark:text-[#94A39B] whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar">
+            <span className="text-xs font-medium text-stone-500 dark:text-[#94A39B] whitespace-nowrap shrink-0">
               {isKm ? 'បែងចែកតាម៖' : 'Group by:'}
             </span>
-            <div className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] rounded-xl">
+            <div className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] rounded-xl shrink-0">
               {(
                 [
                   ['daily', isKm ? 'ប្រចាំថ្ងៃ' : 'Daily'],
@@ -724,12 +724,12 @@ export const ReportsView: React.FC = () => {
       </section>
 
       {/* ================================================================== */}
-      {/* 3. 4-COLUMN EXECUTIVE KPI STRIP (WITH <InfoHint> TRIGGERS)         */}
+      {/* 3. 4-COLUMN EXECUTIVE KPI STRIP (2x2 paired cards on <768px)       */}
       {/* ================================================================== */}
-      <div className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 dark:divide-[#24352C]">
-        <div className="p-5">
+      <div className="md:bg-white md:dark:bg-[#131D18] md:border md:border-stone-200 md:dark:border-[#24352C] md:rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 md:divide-y-0 md:divide-x md:divide-stone-200 md:dark:divide-[#24352C] max-md:grid-cols-2 max-md:gap-2.5">
+        <div className="p-5 max-md:p-3.5 max-md:order-1 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ចំណូលសុទ្ធ' : 'Net Revenue'}
             </p>
             <InfoHint
@@ -742,18 +742,18 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីចំណូលសុទ្ធ' : 'About Net Revenue'}
             />
           </div>
-          <p className="mt-1.5 font-mono-num text-2xl font-semibold text-stone-900 dark:text-[#F1F5F3]">
+          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(report.netRevenueKhr)}
           </p>
-          <p className="mt-1 text-xs text-stone-500 dark:text-[#94A39B] font-mono-num">
+          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {formatUsdRef(report.netRevenueKhr, usdRate)} · {report.completedOrderCount}{' '}
             {t.dashboard.ordersCount}
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 max-md:p-3.5 max-md:order-3 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ថ្លៃដើមទំនិញលក់ & អត្រាចំណេញដុល' : 'COGS & Gross Margin %'}
             </p>
             <InfoHint
@@ -766,10 +766,10 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីថ្លៃដើមទំនិញលក់' : 'About COGS & Gross Margin %'}
             />
           </div>
-          <p className="mt-1.5 font-mono-num text-2xl font-semibold text-stone-900 dark:text-[#F1F5F3]">
+          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(report.netCogsKhr)}
           </p>
-          <p className="mt-1 text-xs text-stone-500 dark:text-[#94A39B] font-mono-num">
+          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {isKm ? 'អត្រាចំណេញដុល' : 'Gross Margin'}:{' '}
             <strong className="text-emerald-700 dark:text-[#34D399]">
               {report.grossMarginPct}%
@@ -778,9 +778,9 @@ export const ReportsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 max-md:p-3.5 max-md:order-4 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ចំណាយប្រតិបត្តិការ' : 'Operating Expenses'}
             </p>
             <InfoHint
@@ -793,10 +793,10 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីចំណាយប្រតិបត្តិការ' : 'About Operating Expenses'}
             />
           </div>
-          <p className="mt-1.5 font-mono-num text-2xl font-semibold text-stone-900 dark:text-[#F1F5F3]">
+          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(report.operatingExpensesKhr)}
           </p>
-          <p className="mt-1 text-xs text-stone-500 dark:text-[#94A39B] font-mono-num">
+          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {formatUsdRef(report.operatingExpensesKhr, usdRate)}
             {activeCategoryName && (
               <span className="font-sans"> · {isKm ? 'ទូទាំងហាង' : 'shop-wide'}</span>
@@ -804,9 +804,9 @@ export const ReportsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 max-md:p-3.5 max-md:order-2 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
-            <p className="text-xs font-medium text-stone-500 dark:text-[#94A39B]">
+            <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ប្រាក់ចំណេញសុទ្ធ' : 'Net Income'}
             </p>
             <InfoHint
@@ -820,7 +820,7 @@ export const ReportsView: React.FC = () => {
             />
           </div>
           <p
-            className={`mt-1.5 font-mono-num text-2xl font-semibold ${
+            className={`mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold truncate ${
               report.netProfitKhr >= 0
                 ? 'text-emerald-700 dark:text-[#34D399]'
                 : 'text-red-700 dark:text-[#F87171]'
@@ -828,7 +828,7 @@ export const ReportsView: React.FC = () => {
           >
             {formatKhr(report.netProfitKhr)}
           </p>
-          <p className="mt-1 text-xs text-stone-500 dark:text-[#94A39B] font-mono-num">
+          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {t.reports.netMargin}: {report.netMarginPct}% · {formatUsdRef(report.netProfitKhr, usdRate)}
           </p>
         </div>
@@ -875,15 +875,15 @@ export const ReportsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 sm:p-5 max-md:p-3.5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 max-md:grid-cols-2 max-md:gap-2.5">
             {paymentReconciliation.rows.map((row) => {
               const meta = getPaymentMeta(row.method);
               const Icon = meta.icon;
               return (
                 <div
                   key={row.method}
-                  className="p-4 rounded-xl border border-stone-200 dark:border-[#24352C] bg-stone-50/50 dark:bg-[#0F1814] flex flex-col justify-between gap-3 pos-lift"
+                  className="p-4 max-md:p-3 rounded-xl border border-stone-200 dark:border-[#24352C] bg-stone-50/50 dark:bg-[#0F1814] flex flex-col justify-between gap-3 max-md:gap-2 pos-lift min-w-0"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
