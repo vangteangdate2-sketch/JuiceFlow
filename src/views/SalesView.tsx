@@ -185,7 +185,13 @@ const PosOptionPickerModal: React.FC<PosOptionPickerModalProps> = ({
       if (e.key === 'Enter' && summary.totalItems > 0) {
         const activeEl = document.activeElement as HTMLElement | null;
         const actionAttr = activeEl?.getAttribute('data-picker-action');
-        if (actionAttr === 'cancel' || actionAttr === 'clear' || actionAttr === 'close' || actionAttr === 'dec') {
+        if (
+          actionAttr === 'cancel' ||
+          actionAttr === 'clear' ||
+          actionAttr === 'close' ||
+          actionAttr === 'dec' ||
+          actionAttr === 'inc'
+        ) {
           return;
         }
         e.preventDefault();
@@ -283,20 +289,34 @@ const PosOptionPickerModal: React.FC<PosOptionPickerModalProps> = ({
 
                   {isSelected && (
                     <div className="flex items-center gap-1.5 pr-2 shrink-0">
-                      <span
-                        className="min-w-[36px] h-8 px-2 inline-flex items-center justify-center rounded-lg font-mono-num text-xs font-bold bg-[#0D5C3E] text-white dark:bg-emerald-500 dark:text-[#042419] shadow-2xs"
-                        aria-label={isKm ? `ចំនួន ${pendingQty}` : `Quantity ${pendingQty}`}
-                      >
-                        {pendingQty}×
-                      </span>
                       <button
                         type="button"
                         data-picker-action="dec"
-                        onClick={() => handleDecrement(opt.optionKey)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDecrement(opt.optionKey);
+                        }}
                         aria-label={isKm ? `ដក 1 ${opt.title}` : `Remove 1 ${opt.title}`}
                         className="w-11 h-11 inline-flex items-center justify-center rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-white dark:bg-[#111c18] text-stone-700 dark:text-emerald-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:hover:border-rose-800/60 dark:hover:text-rose-300 transition-all duration-150 active:scale-95 shrink-0"
                       >
                         <Minus className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        data-picker-action="inc"
+                        disabled={!canIncrement}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleIncrement(opt);
+                        }}
+                        aria-label={
+                          isKm
+                            ? `បន្ថែម 1 ${opt.title} (បច្ចុប្បន្ន ${pendingQty})`
+                            : `Add 1 more ${opt.title} (currently ${pendingQty})`
+                        }
+                        className="min-w-[44px] h-11 px-3 inline-flex items-center justify-center rounded-xl font-mono-num tabular-nums text-xs font-bold bg-[#0D5C3E] hover:bg-[#0A4A32] text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-[#042419] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150 active:scale-95 shadow-2xs shrink-0"
+                      >
+                        {pendingQty}+
                       </button>
                     </div>
                   )}
