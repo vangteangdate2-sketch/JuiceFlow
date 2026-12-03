@@ -16,6 +16,7 @@ import {
   Moon,
   Pencil,
   Plus,
+  QrCode,
   RotateCcw,
   Sun,
   Trash2,
@@ -57,6 +58,12 @@ import {
   removeCashPreset,
   updateCashPreset,
 } from '../utils/cashTender';
+import {
+  clearSavedShopQrImage,
+  getSavedShopQrImage,
+  processShopQrUpload,
+  saveShopQrImage,
+} from '../services/paymentApi';
 
 interface SettingsViewProps {
   security: BiometricSecurityConfig;
@@ -335,6 +342,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleToggleOpenFoodFacts = async (next: boolean) => {
     setEnableOpenFoodFactsLookup(next);
     await updateSettings({ enableOpenFoodFactsLookup: next });
+    flashSavedBadge();
+  };
+
+  // Optional static Shop Counter KHQR image stored locally under `juiceflow_shop_qr`
+  const [shopQrImage, setShopQrImage] = useState<string | null>(() => getSavedShopQrImage());
+  const [shopQrBusy, setShopQrBusy] = useState(false);
+  const [shopQrError, setShopQrError] = useState('');
+  const shopQrInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleShopQrFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setShopQrError('');
+    setShopQrBusy(true);
+    try {
+      const processed = await processShopQrUpload(file);
+      const saved = saveShopQrImage(processed);
+      if (!saved) {
+        setShopQrError(
+          isKm
+            ? 'មិនអាចរក្សាទុករូបភាពបានទេ។ សូមសាកល្បងរូបភាពតូចជាងនេះ។'
+            : 'Could not save image to browser storage. Try a smaller image.'
+        );
+        return;
+      }
+      setShopQrImage(processed);
+      flashSavedBadge();
+    } catch (err) {
+      setShopQrError(
+        err instanceof Error
+          ? err.message
+          : isKm
+            ? 'មិនអាចដំណើរការរូបភាពបានទេ។'
+            : 'Unable to process image.'
+      );
+    } finally {
+      setShopQrBusy(false);
+    }
+  };
+
+  const handleRemoveShopQr = () => {
+    clearSavedShopQrImage();
+    setShopQrImage(null);
+    setShopQrError('');
     flashSavedBadge();
   };
 
@@ -1152,6 +1204,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChange={handleToggleOpenFoodFacts}
             ariaLabel={isKm ? 'ស្វែងរកបាកូដដោយស្វ័យប្រវត្តិ' : 'Barcode Auto-Lookup'}
           />
+        </div>
+
+        {/* Optional Shop Counter KHQR Image Uploader */}
+        <div className="px-5 py-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-slate-900 dark:text-[#F1F5F3]">
+                {t.settings.shopQrTitle}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-emerald-400/60 mt-0.5">
+                {t.settings.shopQrDesc}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                ref={shopQrInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleShopQrFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={shopQrBusy}
+                onClick={() => shopQrInputRef.current?.click()}
+                className="h-11 px-3.5 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-semibold border border-slate-200/80 dark:border-emerald-950/70 bg-white dark:bg-[#15221c] text-slate-700 dark:text-[#D5DFDA] hover:bg-slate-50 dark:hover:bg-[#1b2b24] hover:text-slate-950 dark:hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap"
+              >
+                {shopQrBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{shopQrImage ? t.settings.shopQrReplace : t.settings.shopQrUpload}</span>
+              </button>
+              {shopQrImage && (
+                <button
+                  type="button"
+                  onClick={handleRemoveShopQr}
+                  className="h-11 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold border border-rose-200/80 dark:border-rose-500/30 bg-white dark:bg-[#15221c] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.settings.shopQrRemove}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {shopQrImage && (
+            <div className="flex items-center gap-3.5 p-3 rounded-xl border border-slate-200/70 dark:border-emerald-950/60 bg-slate-50/70 dark:bg-[#0b130f]/70">
+              <div className="w-16 h-16 rounded-lg bg-white p-1.5 border border-slate-200/80 shrink-0 flex items-center justify-center overflow-hidden">
+                <img
+                  src={shopQrImage}
+                  alt={t.settings.shopQrTitle}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <QrCode className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isKm ? 'បានរក្សាទុករូប KHQR នៅលើឧបករណ៍នេះ' : 'Counter KHQR ready for POS checkout'}</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-emerald-400/60 mt-0.5">
+                  {isKm
+                    ? 'នឹងបង្ហាញដោយស្វ័យប្រវត្តិពេលជ្រើសរើស KHQR, ABA Pay ឬ ACLEDA'
+                    : 'Shown automatically when checking out with KHQR, ABA Pay, or ACLEDA.'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {shopQrError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400">{shopQrError}</p>
+          )}
         </div>
       </SectionGroup>
 

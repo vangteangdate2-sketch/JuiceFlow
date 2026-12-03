@@ -3349,9 +3349,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const operator = sanitizeString(cur.settings.activeOperator || 'Family', 80);
 
       const khqrAuditTag = input.khqrMeta
-        ? input.khqrMeta.status === 'overridden'
-          ? `[KHQR Override · ${input.khqrMeta.provider}]`
-          : `[KHQR Verified · ${input.khqrMeta.provider}]`
+        ? input.khqrMeta.verificationMethod === 'counter_verify' || input.khqrMeta.provider === 'counter'
+          ? '[KHQR Verified]'
+          : input.khqrMeta.status === 'overridden'
+            ? `[KHQR Override · ${input.khqrMeta.provider}]`
+            : `[KHQR Verified · ${input.khqrMeta.provider}]`
         : '';
       const resolvedNote = sanitizeString(
         [input.note?.trim(), khqrAuditTag].filter(Boolean).join(' '),

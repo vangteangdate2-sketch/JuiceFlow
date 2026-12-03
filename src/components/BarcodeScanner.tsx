@@ -45,6 +45,9 @@ export interface BarcodeScannerProps {
   secondaryLeftSlot?: React.ReactNode;
   /** Optional right-aligned controls rendered in the compact status row (e.g. Reset All button) */
   secondaryRightSlot?: React.ReactNode;
+  /** Optional controlled POS audio toggle shared with payment chimes */
+  soundEnabled?: boolean;
+  onSoundEnabledChange?: (enabled: boolean) => void;
 }
 
 const SUPPORTED_FORMATS = [
@@ -91,13 +94,24 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   hasBarcodeMatch,
   secondaryLeftSlot,
   secondaryRightSlot,
+  soundEnabled: controlledSoundEnabled,
+  onSoundEnabledChange,
 }) => {
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const viewfinderId = `jf_cam_scanner_${reactId}`;
 
   // Hardware USB / Bluetooth HID scanner state
   const [hardwareEnabled, setHardwareEnabled] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [internalSoundEnabled, setInternalSoundEnabled] = useState(true);
+  const soundEnabled = controlledSoundEnabled ?? internalSoundEnabled;
+  const toggleSoundEnabled = () => {
+    const next = !soundEnabled;
+    if (onSoundEnabledChange) {
+      onSoundEnabledChange(next);
+    } else {
+      setInternalSoundEnabled(next);
+    }
+  };
   const [lastScan, setLastScan] = useState<BarcodeScanResult | null>(null);
 
   // Camera panel state
@@ -382,19 +396,19 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
           </div>
         </div>
 
-        {/* Audio Beep Toggle directly to the right of the search bar (48x48 touch target) */}
+        {/* POS Audio / Mute Toggle directly to the right of the search bar (48x48 touch target) */}
         <button
           type="button"
-          onClick={() => setSoundEnabled((prev) => !prev)}
-          aria-label={soundEnabled ? 'Mute scan beep' : 'Enable scan beep'}
+          onClick={toggleSoundEnabled}
+          aria-label={soundEnabled ? 'Mute POS sounds' : 'Enable POS sounds'}
           title={
             soundEnabled
               ? isKm
-                ? 'បិទសំឡេងស្កេន'
-                : 'Mute scan beep'
+                ? 'បិទសំឡេង POS'
+                : 'Mute POS sounds'
               : isKm
-                ? 'បើកសំឡេងស្កេន'
-                : 'Enable scan beep'
+                ? 'បើកសំឡេង POS'
+                : 'Enable POS sounds'
           }
           className={`inline-flex items-center justify-center h-12 w-12 rounded-[10px] border transition-all duration-150 active:scale-[0.96] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5C3E] dark:focus-visible:ring-[#10B981] ${
             soundEnabled

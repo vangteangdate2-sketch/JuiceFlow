@@ -1,21 +1,37 @@
-import type { KhqrSessionRecord } from './types';
+import type { DigitalPaymentMethod, NotifySaleItem, NotifySalePayload } from './types.js';
 
-function escapeTelegramHtml(raw: string): string {
-  return String(raw)
+export function escapeTelegramHtml(value: string): string {
+  return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function formatKhrAmount(amount: number): string {
+function formatKhr(amount: number): string {
   return `${Math.round(amount).toLocaleString('en-US')} ៛`;
 }
 
-function formatUsdAmount(amount: number): string {
-  return `$${Number(amount).toFixed(2)}`;
+function formatUsd(amount: number): string {
+  return `$${amount.toFixed(2)}`;
 }
 
-function formatPhnomPenhTimestamp(iso: string): string {
+function formatPaymentMethodLabel(method: DigitalPaymentMethod): string {
+  switch (method) {
+    case 'aba':
+      return 'ABA Pay';
+    case 'acleda':
+      return 'ACLEDA';
+    case 'khqr':
+    default:
+      return 'KHQR';
+  }
+}
+
+function formatPhnomPenhTime(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp);
+  const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   try {
     return new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Phnom_Penh',
@@ -26,111 +42,97 @@ function formatPhnomPenhTimestamp(iso: string): string {
       minute: '2-digit',
       second: '2-digit',
       hour12: false,
-    }).format(new Date(iso));
+    }).format(safeDate);
   } catch {
-    return iso;
+    return safeDate.toISOString();
   }
 }
 
-function formatProviderLabel(provider: KhqrSessionRecord['provider']): string {
-  if (provider === 'aba_payway') return 'ABA PayWay (KHQR)';
-  if (provider === 'acleda') return 'ACLEDA (KHQR)';
-  return 'Bakong Open API (KHQR)';
-}
+function formatItemLine(item: NotifySaleItem): string {
+  const safeName = escapeTelegramHtml(item.name);
+  const qty = Math.max(1, Math.round(item.quantity));
+  const unitsPerPack = Math.max(1, Math.round(item.unitsPerPack ?? 1));
+  const safeUnit = escapeTelegramHtml(item.unit?.trim() || 'pcs');
+  const safePack = item.variantOrPack?.trim() ? escapeTelegramHtml(item.variantOrPack.trim()) : '';
 
-/**
- * Server-side Telegram payment notification engine.
- * Strictly for digital KHQR transfers (never Cash). Sends at most once per session.
- */
-export async function sendKhqrTelegramAlert(session: KhqrSessionRecord): Promise<boolean> {
-  // Never send Telegram notifications for Cash or duplicate triggers
-  if (session.telegramSent) return false;
-  if (session.order.paymentMethod.toLowerCase() === 'cash') return false;
-  if (session.status !== 'paid' && session.status !== 'overridden') return false;
-
-  const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-  const chatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
-  if (!botToken || !chatId) {
-    return false;
+  let detail = '';
+  if (unitsPerPack > 1) {
+    const totalBaseUnits = qty * unitsPerPack;
+    const packDesc = safePack || `Pack ×${unitsPerPack}`;
+    detail = ` (${packDesc} → ${totalBaseUnits.toLocaleString('en-US')} ${safeUnit})`;
+  } else if (safePack) {
+    detail = ` (${safePack})`;
   }
 
-  // Mark sent optimistically before awaiting network to prevent concurrent double alerts
-  session.telegramSent = true;
-
-  const isOverride = session.status === 'overridden';
-  const headline = isOverride
-    ? '⚠️ <b>KHQR PAYMENT MANUAL OVERRIDE</b>'
-    : '✅ <b>KHQR PAYMENT CONFIRMED (AUTO)</b>';
-
-  const verificationLabel =
-    session.verificationMethod === 'webhook'
-      ? 'Signed Bank Webhook'
-      : session.verificationMethod === 'poll'
-        ? 'Bank API Auto-Verification'
-        : 'Manager PIN Override';
-
-  const itemLines = session.order.items.map((item) => {
-    const label = escapeTelegramHtml(item.name);
-    const variantPart = item.variantOrPack
-      ? ` (${escapeTelegramHtml(item.variantOrPack)})`
+  const priceSuffix =
+    typeof item.lineTotalKhr === 'number' && Number.isFinite(item.lineTotalKhr) && item.lineTotalKhr > 0
+      ? ` — ${escapeTelegramHtml(formatKhr(item.lineTotalKhr))}`
       : '';
-    const baseUnitsPart =
-      item.unitsPerPack && item.unitsPerPack > 1
-        ? ` → ${item.quantity * item.unitsPerPack} ${escapeTelegramHtml(item.unit || 'pcs')}`
-        : '';
-    return `• ${item.quantity}× ${label}${variantPart}${baseUnitsPart} — ${formatKhrAmount(item.lineTotalKhr)}`;
-  });
 
-  const lines = [
-    headline,
-    '',
-    `<b>Order:</b> <code>${escapeTelegramHtml(session.orderNumber)}</code> (<code>${escapeTelegramHtml(session.orderId)}</code>)`,
-    `<b>Provider:</b> ${escapeTelegramHtml(formatProviderLabel(session.provider))}`,
-    `<b>Verification:</b> ${escapeTelegramHtml(verificationLabel)}`,
-    `<b>Total:</b> <b>${formatKhrAmount(session.order.amountKhr)}</b> (${formatUsdAmount(session.order.amountUsd)})`,
-    `<b>Cashier:</b> ${escapeTelegramHtml(session.order.cashier)}`,
-    `<b>Time (ICT):</b> ${escapeTelegramHtml(formatPhnomPenhTimestamp(session.settledAt || new Date().toISOString()))}`,
+  return `• ${qty}× ${safeName}${detail}${priceSuffix}`;
+}
+
+export async function sendVerifiedSaleTelegramReceipt(
+  payload: NotifySalePayload
+): Promise<{ sent: boolean; reason?: string }> {
+  // Defense-in-depth: never send Telegram receipts for cash transactions
+  if (!['khqr', 'aba', 'acleda'].includes(payload.paymentMethod)) {
+    return { sent: false, reason: 'non_digital_payment_method' };
+  }
+
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  if (!botToken || !chatId) {
+    return { sent: false, reason: 'telegram_not_configured' };
+  }
+
+  const cleanOrderId = payload.orderId.replace(/^#/, '');
+  const methodLabel = formatPaymentMethodLabel(payload.paymentMethod);
+  const timeLabel = formatPhnomPenhTime(payload.timestamp);
+
+  const lines: string[] = [
+    `✅ <b>POS SALE VERIFIED · #${escapeTelegramHtml(cleanOrderId)}</b>`,
+    `Method: <b>${escapeTelegramHtml(methodLabel)}</b>`,
+    `Cashier: ${escapeTelegramHtml(payload.cashierName || 'Cashier')}`,
+    `Total: <b>${escapeTelegramHtml(formatKhr(payload.totalKhr))}</b> (${escapeTelegramHtml(
+      formatUsd(payload.totalUsd)
+    )})`,
+    `Time: ${escapeTelegramHtml(timeLabel)}`,
   ];
 
-  if (session.order.customerName?.trim()) {
-    lines.push(`<b>Customer:</b> ${escapeTelegramHtml(session.order.customerName.trim())}`);
+  if (payload.items.length > 0) {
+    lines.push('', '<b>Items</b>');
+    const visibleItems = payload.items.slice(0, 25);
+    for (const item of visibleItems) {
+      lines.push(formatItemLine(item));
+    }
+    if (payload.items.length > visibleItems.length) {
+      lines.push(`• +${payload.items.length - visibleItems.length} more item(s)`);
+    }
   }
-  if (session.order.note?.trim()) {
-    lines.push(`<b>Note:</b> ${escapeTelegramHtml(session.order.note.trim())}`);
-  }
-
-  if (itemLines.length > 0) {
-    lines.push('', '<b>Items:</b>', ...itemLines);
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
 
   try {
     const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
         text: lines.join('\n'),
         parse_mode: 'HTML',
         disable_web_page_preview: true,
       }),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
-      session.telegramSent = false;
-      return false;
+      const errorText = await response.text().catch(() => '');
+      console.error('[Telegram] Delivery failed:', response.status, errorText.slice(0, 200));
+      return { sent: false, reason: `telegram_http_${response.status}` };
     }
 
-    return true;
-  } catch {
-    session.telegramSent = false;
-    return false;
-  } finally {
-    clearTimeout(timeout);
+    return { sent: true };
+  } catch (err) {
+    console.error('[Telegram] Request error:', err instanceof Error ? err.message : 'unknown');
+    return { sent: false, reason: 'telegram_request_error' };
   }
 }

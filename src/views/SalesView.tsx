@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -435,6 +435,22 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [cartTxId, setCartTxId] = useState<string>(() => generateId('sale'));
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [cashModalOpen, setCashModalOpen] = useState(false);
+  const [posSoundEnabled, setPosSoundEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('juiceflow_pos_sound') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const handlePosSoundChange = useCallback((next: boolean) => {
+    setPosSoundEnabled(next);
+    try {
+      window.localStorage.setItem('juiceflow_pos_sound', next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const [khqrSessionRequest, setKhqrSessionRequest] = useState<{
     orderId: string;
     orderNumber: string;
@@ -442,8 +458,6 @@ export const SalesView: React.FC<SalesViewProps> = ({
     amountUsd: number;
     paymentMethod: PaymentMethod;
     cashier: string;
-    customerName: string;
-    note: string;
     items: KhqrCreateOrderItem[];
   } | null>(null);
   const [showUsdTender, setShowUsdTender] = useState(false);
@@ -1004,8 +1018,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
       changeDueKhr: number;
     },
     khqrMeta?: KhqrSettlementMeta
-  ): Promise<boolean> => {
-    if (cartLines.length === 0 || submitting) return false;
+  ): Promise<{ ok: boolean; orderNumber?: string; error?: string }> => {
+    if (cartLines.length === 0 || submitting) return { ok: false };
 
     setCheckoutError(null);
     setCheckoutShortages([]);
@@ -1031,9 +1045,10 @@ export const SalesView: React.FC<SalesViewProps> = ({
       });
 
       if (!result.ok) {
-        setCheckoutError(result.error || 'Insufficient stock for checkout.');
+        const errMsg = result.error || 'Insufficient stock for checkout.';
+        setCheckoutError(errMsg);
         setCheckoutShortages(result.shortages || []);
-        return false;
+        return { ok: false, error: errMsg };
       }
 
       setCashModalOpen(false);
@@ -1052,9 +1067,9 @@ export const SalesView: React.FC<SalesViewProps> = ({
       if (khqrMeta) {
         window.setTimeout(() => {
           setKhqrSessionRequest(null);
-        }, 1050);
+        }, 850);
       }
-      return true;
+      return { ok: true, orderNumber: result.sale?.orderNumber };
     } finally {
       setSubmitting(false);
     }
@@ -1074,7 +1089,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
       return;
     }
 
-    // Digital KHQR flow (KHQR, ABA Pay, ACLEDA)
+    // Counter-verified digital payment flow (KHQR, ABA Pay, ACLEDA)
     setCheckoutError(null);
     setCheckoutShortages([]);
     const usdRate = Math.max(1, Number(settings.usdRate) || 4000);
@@ -1102,8 +1117,6 @@ export const SalesView: React.FC<SalesViewProps> = ({
       amountUsd,
       paymentMethod,
       cashier: settings.activeOperator || 'Family',
-      customerName: customerName.trim(),
-      note: note.trim(),
       items: khqrItems,
     });
   };
@@ -1310,6 +1323,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 searchValue={posSearch}
                 onSearchChange={setPosSearch}
                 onScan={handleBarcodeScan}
+                soundEnabled={posSoundEnabled}
+                onSoundEnabledChange={handlePosSoundChange}
                 hasBarcodeMatch={(code) =>
                   Boolean(
                     resolveBarcodeMatch(code, products) ||
@@ -3434,7 +3449,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
         </ModalPortal>
       )}
 
-      {/* Auto-Confirming 5-Minute KHQR Checkout Modal */}
+      {/* Counter-Verified Digital Payment Modal (KHQR, ABA Pay, ACLEDA) */}
       {khqrSessionRequest && (
         <KhqrCheckoutModal
           open={Boolean(khqrSessionRequest)}
@@ -3444,18 +3459,11 @@ export const SalesView: React.FC<SalesViewProps> = ({
           amountUsd={khqrSessionRequest.amountUsd}
           paymentMethod={khqrSessionRequest.paymentMethod}
           cashier={khqrSessionRequest.cashier}
-          customerName={khqrSessionRequest.customerName}
-          note={khqrSessionRequest.note}
           items={khqrSessionRequest.items}
+          soundEnabled={posSoundEnabled}
           isKm={isKm}
           t={t}
           onConfirmed={(meta) => completeSale(undefined, meta)}
-          onExpired={() => {
-            setKhqrSessionRequest(null);
-            setLastCompletedSale(null);
-            setToastMessage(t.sales.khqrExpiredDesc);
-            window.setTimeout(() => setToastMessage(''), 5000);
-          }}
           onCancel={() => {
             setKhqrSessionRequest(null);
           }}

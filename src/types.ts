@@ -224,11 +224,11 @@ export interface SaleReturnRecord {
 
 export type SaleStatus = 'completed' | 'partially_returned' | 'refunded' | 'voided';
 
-export type KhqrProviderName = 'bakong' | 'aba_payway' | 'acleda';
+export type KhqrProviderName = 'counter' | 'bakong' | 'aba_payway' | 'acleda';
 
 export type KhqrSessionStatus = 'pending' | 'paid' | 'expired' | 'overridden';
 
-export type KhqrVerificationMethod = 'webhook' | 'poll' | 'manual_override' | null;
+export type KhqrVerificationMethod = 'counter_verify' | 'webhook' | 'poll' | 'manual_override' | null;
 
 export interface KhqrSettlementMeta {
   orderId: string;
@@ -245,50 +245,6 @@ export interface KhqrCreateOrderItem {
   unitsPerPack?: number;
   unit?: string;
   lineTotalKhr: number;
-}
-
-export interface KhqrCreateRequest {
-  orderId: string;
-  orderNumber: string;
-  amountKhr: number;
-  amountUsd: number;
-  currency?: 'KHR' | 'USD';
-  paymentMethod: PaymentMethod;
-  cashier: string;
-  customerName?: string;
-  note?: string;
-  items: KhqrCreateOrderItem[];
-}
-
-export interface KhqrCreateResponse {
-  orderId: string;
-  orderNumber: string;
-  provider: KhqrProviderName;
-  status: KhqrSessionStatus;
-  qrString: string;
-  qrMd5: string;
-  amountKhr: number;
-  amountUsd: number;
-  currency: 'KHR' | 'USD';
-  expiresAt: string;
-}
-
-export interface KhqrStatusResponse {
-  orderId: string;
-  provider: KhqrProviderName;
-  status: KhqrSessionStatus;
-  settledAt: string | null;
-  verificationMethod: KhqrVerificationMethod;
-  expiresAt: string;
-}
-
-export interface KhqrOverrideResponse {
-  ok: boolean;
-  orderId: string;
-  provider: KhqrProviderName;
-  status: KhqrSessionStatus;
-  settledAt: string | null;
-  verificationMethod: KhqrVerificationMethod;
 }
 
 export interface Sale {

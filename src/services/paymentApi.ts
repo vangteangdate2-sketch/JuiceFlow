@@ -1,275 +1,171 @@
-import type {
-  KhqrCreateRequest,
-  KhqrCreateResponse,
-  KhqrOverrideResponse,
-  KhqrStatusResponse,
-} from '../types';
+import type { KhqrCreateOrderItem, PaymentMethod } from '../types';
 
-export class PaymentApiError extends Error {
-  readonly status: number;
-  readonly retryAfterSec?: number;
+export const SHOP_QR_STORAGE_KEY = 'juiceflow_shop_qr';
 
-  constructor(message: string, status = 0, retryAfterSec?: number) {
-    super(message);
-    this.name = 'PaymentApiError';
-    this.status = status;
-    this.retryAfterSec = retryAfterSec;
-  }
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const ALLOWED_UPLOAD_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024; // 10 MB raw file cap before canvas resize
+const MAX_QR_DIMENSION_PX = 720;
+
+export interface NotifySalePayload {
+  orderId: string;
+  paymentMethod: PaymentMethod;
+  totalKhr: number;
+  totalUsd: number;
+  cashierName: string;
+  timestamp: string;
+  items: KhqrCreateOrderItem[];
 }
 
-/**
- * Only browser-safe public endpoint URL is read from Vite env.
- * All bank keys, Telegram tokens, and Manager PINs live strictly on the server.
- */
+export interface NotifySaleResult {
+  ok: boolean;
+  sent: boolean;
+  reason?: string;
+}
+
 export function getPaymentApiBaseUrl(): string {
-  const raw = (import.meta.env.VITE_API_URL || '').trim();
-  if (!raw) return '';
-  return raw.replace(/\/+$/, '');
+  const raw = (import.meta.env.VITE_API_URL as string | undefined) || '';
+  return raw.trim().replace(/\/+$/, '');
 }
 
-export function isKhqrBackendConfigured(): boolean {
-  return getPaymentApiBaseUrl().length > 0;
-}
-
-function buildApiUrl(path: string): string {
-  const base = getPaymentApiBaseUrl();
-  if (!base) {
-    throw new PaymentApiError(
-      'Payment backend URL (VITE_API_URL) is not configured.',
-      0
-    );
-  }
-  return `${base}${path}`;
-}
-
-async function parseErrorResponse(res: Response): Promise<PaymentApiError> {
-  const retryAfterRaw = res.headers.get('retry-after');
-  const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : undefined;
-  let message = `Request failed (HTTP ${res.status})`;
-  try {
-    const data = (await res.json()) as { error?: string };
-    if (typeof data?.error === 'string' && data.error.trim()) {
-      message = data.error.trim();
-    }
-  } catch {
-    // Ignore non-JSON error bodies
-  }
-  return new PaymentApiError(
-    message,
-    res.status,
-    Number.isFinite(retryAfterSec) ? retryAfterSec : undefined
-  );
-}
-
-export async function createKhqrPaymentSession(
-  payload: KhqrCreateRequest,
-  signal?: AbortSignal
-): Promise<KhqrCreateResponse> {
-  const url = buildApiUrl('/api/khqr/create');
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(payload),
-    signal,
-  });
-
-  if (!res.ok) {
-    throw await parseErrorResponse(res);
-  }
-  return (await res.json()) as KhqrCreateResponse;
-}
-
-export interface KhqrStatusRetryOptions {
-  /** Maximum number of retry attempts after the initial request fails (default: 3). */
-  maxRetries?: number;
-  /** Initial backoff delay in milliseconds (default: 400ms). */
-  baseDelayMs?: number;
-  /** Maximum backoff delay cap in milliseconds (default: 4000ms). */
-  maxDelayMs?: number;
-  /** Random jitter ratio in [0, 0.5] applied around computed delay (default: 0.2). */
-  jitterFactor?: number;
-}
-
-const DEFAULT_STATUS_RETRY: Required<KhqrStatusRetryOptions> = {
-  maxRetries: 3,
-  baseDelayMs: 400,
-  maxDelayMs: 4000,
-  jitterFactor: 0.2,
-};
-
-const RETRYABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
-
-function isAbortError(err: unknown): boolean {
+export function isValidShopQrDataUrl(value: unknown): value is string {
   return (
-    (err instanceof DOMException && err.name === 'AbortError') ||
-    (err instanceof Error && err.name === 'AbortError')
+    typeof value === 'string' &&
+    value.length > 32 &&
+    value.length <= 2_500_000 &&
+    SAFE_IMAGE_DATA_URL_RE.test(value)
   );
 }
 
-export function isTransientPaymentError(err: unknown): boolean {
-  if (isAbortError(err)) return false;
-  if (err instanceof PaymentApiError) {
-    return RETRYABLE_HTTP_STATUSES.has(err.status);
+export function getSavedShopQrImage(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SHOP_QR_STORAGE_KEY);
+    if (!raw) return null;
+    return isValidShopQrDataUrl(raw) ? raw : null;
+  } catch {
+    return null;
   }
-  // Fetch network errors (offline blip, DNS hiccup, connection reset, timeout)
-  return err instanceof TypeError || err instanceof Error;
 }
 
-function computeBackoffDelayMs(
-  attempt: number,
-  options: Required<KhqrStatusRetryOptions>,
-  retryAfterSec?: number
-): number {
-  const exponential = Math.min(options.maxDelayMs, options.baseDelayMs * Math.pow(2, attempt));
-  const floorDelay =
-    retryAfterSec !== undefined && Number.isFinite(retryAfterSec) && retryAfterSec > 0
-      ? Math.min(options.maxDelayMs, Math.max(exponential, retryAfterSec * 1000))
-      : exponential;
-
-  const jitterRatio = Math.max(0, Math.min(0.5, options.jitterFactor));
-  if (jitterRatio === 0) return Math.round(floorDelay);
-
-  const spread = floorDelay * jitterRatio;
-  const randomized = floorDelay - spread + Math.random() * spread * 2;
-  return Math.max(50, Math.round(Math.min(options.maxDelayMs, randomized)));
+export function saveShopQrImage(dataUrl: string): boolean {
+  if (typeof window === 'undefined' || !isValidShopQrDataUrl(dataUrl)) return false;
+  try {
+    window.localStorage.setItem(SHOP_QR_STORAGE_KEY, dataUrl);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function sleepWithAbort(delayMs: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) {
-    return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+export function clearSavedShopQrImage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SHOP_QR_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
   }
-
-  return new Promise<void>((resolve, reject) => {
-    const onAbort = () => {
-      window.clearTimeout(timerId);
-      reject(new DOMException('The operation was aborted.', 'AbortError'));
-    };
-
-    const timerId = window.setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, delayMs);
-
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-export async function checkKhqrPaymentStatus(
-  orderId: string,
-  signal?: AbortSignal,
-  retryOptions?: KhqrStatusRetryOptions
-): Promise<KhqrStatusResponse> {
-  const url = buildApiUrl(`/api/khqr/status/${encodeURIComponent(orderId)}`);
-  const opts: Required<KhqrStatusRetryOptions> = {
-    maxRetries: Math.max(0, Math.floor(retryOptions?.maxRetries ?? DEFAULT_STATUS_RETRY.maxRetries)),
-    baseDelayMs: Math.max(50, retryOptions?.baseDelayMs ?? DEFAULT_STATUS_RETRY.baseDelayMs),
-    maxDelayMs: Math.max(100, retryOptions?.maxDelayMs ?? DEFAULT_STATUS_RETRY.maxDelayMs),
-    jitterFactor: retryOptions?.jitterFactor ?? DEFAULT_STATUS_RETRY.jitterFactor,
-  };
-
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= opts.maxRetries; attempt++) {
-    if (signal?.aborted) {
-      throw new DOMException('The operation was aborted.', 'AbortError');
-    }
-
-    try {
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-        },
-        signal,
-      });
-
-      if (!res.ok) {
-        throw await parseErrorResponse(res);
-      }
-
-      return (await res.json()) as KhqrStatusResponse;
-    } catch (err) {
-      lastError = err;
-
-      if (signal?.aborted || isAbortError(err)) {
-        throw err;
-      }
-
-      const canRetry = attempt < opts.maxRetries && isTransientPaymentError(err);
-      if (!canRetry) {
-        throw err;
-      }
-
-      const retryAfterSec = err instanceof PaymentApiError ? err.retryAfterSec : undefined;
-      const delayMs = computeBackoffDelayMs(attempt, opts, retryAfterSec);
-      await sleepWithAbort(delayMs, signal);
-    }
-  }
-
-  throw lastError;
-}
-
-export async function submitKhqrManagerOverride(
-  orderId: string,
-  pin: string,
-  signal?: AbortSignal
-): Promise<KhqrOverrideResponse> {
-  const url = buildApiUrl('/api/khqr/override');
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ orderId, pin }),
-    signal,
-  });
-
-  if (!res.ok) {
-    throw await parseErrorResponse(res);
-  }
-  return (await res.json()) as KhqrOverrideResponse;
 }
 
 /**
- * Plays a gentle, pleasant two-note confirmation chime via Web Audio API
- * when KHQR bank settlement confirms. Safely no-ops if unavailable.
+ * Validates and resizes an uploaded shop counter KHQR image so it fits cleanly
+ * inside localStorage while preserving sharp QR scannability.
  */
-export function playPaymentConfirmationChime(): void {
+export async function processShopQrUpload(file: File): Promise<string> {
+  if (!ALLOWED_UPLOAD_MIME_TYPES.has(file.type)) {
+    throw new Error('Please upload a PNG, JPG, or WebP image.');
+  }
+  if (file.size > MAX_UPLOAD_FILE_BYTES) {
+    throw new Error('Image is too large (max 10 MB).');
+  }
+
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not read image file.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Invalid image file.'));
+    image.src = rawDataUrl;
+  });
+
+  const maxSide = Math.max(img.naturalWidth, img.naturalHeight, 1);
+  const scale = maxSide > MAX_QR_DIMENSION_PX ? MAX_QR_DIMENSION_PX / maxSide : 1;
+  const targetWidth = Math.max(1, Math.round(img.naturalWidth * scale));
+  const targetHeight = Math.max(1, Math.round(img.naturalHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    if (isValidShopQrDataUrl(rawDataUrl)) return rawDataUrl;
+    throw new Error('Image processing is not supported in this browser.');
+  }
+
+  // White backing preserves QR contrast even if the source PNG has transparency
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, targetWidth, targetHeight);
+  ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+  // Prefer crisp PNG for QR codes if compact, otherwise fall back to high-quality JPEG
+  const pngUrl = canvas.toDataURL('image/png');
+  if (pngUrl.length <= 450_000 && isValidShopQrDataUrl(pngUrl)) {
+    return pngUrl;
+  }
+
+  const jpegUrl = canvas.toDataURL('image/jpeg', 0.9);
+  if (isValidShopQrDataUrl(jpegUrl)) {
+    return jpegUrl;
+  }
+
+  throw new Error('Failed to encode shop KHQR image.');
+}
+
+/**
+ * Best-effort background notification to the Hono backend so a verified digital sale
+ * receipt is posted to the shop's Telegram group. Never fires for Cash sales.
+ */
+export async function notifyVerifiedSale(payload: NotifySalePayload): Promise<NotifySaleResult> {
+  if (payload.paymentMethod === 'cash') {
+    return { ok: false, sent: false, reason: 'cash_skipped' };
+  }
+
+  const baseUrl = getPaymentApiBaseUrl();
+  if (!baseUrl) {
+    return { ok: false, sent: false, reason: 'api_url_not_configured' };
+  }
+
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    const response = await fetch(`${baseUrl}/api/notify-sale`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
 
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const playTone = (freq: number, startOffset: number, duration: number, peakGain: number) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + startOffset);
-      gain.gain.setValueAtTime(0.0001, now + startOffset);
-      gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + startOffset);
-      osc.stop(now + startOffset + duration + 0.02);
+    const data = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      sent?: boolean;
+      reason?: string;
     };
 
-    // Crisp major-fifth ascending confirmation chime (E5 -> B5)
-    playTone(659.25, 0, 0.22, 0.14);
-    playTone(987.77, 0.12, 0.34, 0.16);
-
-    window.setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, 650);
+    return {
+      ok: response.ok && Boolean(data.ok),
+      sent: Boolean(data.sent),
+      reason: data.reason,
+    };
   } catch {
-    // Audio playback may be blocked on muted/restricted devices
+    return { ok: false, sent: false, reason: 'network_error' };
   }
 }
