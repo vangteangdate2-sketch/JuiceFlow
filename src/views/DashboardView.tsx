@@ -1344,7 +1344,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                     <option value="cash">{t.paymentMethods.cash}</option>
                     <option value="khqr">{t.paymentMethods.khqr}</option>
                     <option value="aba">{t.paymentMethods.aba}</option>
-                    <option value="wing">{t.paymentMethods.wing}</option>
+                    <option value="acleda">{t.paymentMethods.acleda}</option>
                   </select>
                 </div>
               </div>

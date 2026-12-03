@@ -18,7 +18,7 @@ import { useUndoToast } from '../context/UndoToastContext';
 import { useFilterVisibility } from '../hooks/useFilterVisibility';
 import type { Expense, ExpenseCategory, ExpenseScope, PaymentMethod } from '../types';
 import { formatKhr, formatUsdRef, todayIso } from '../utils/format';
-import { isLegacyInventoryPurchaseExpense } from '../utils/inventoryEngine';
+import { isLegacyInventoryPurchaseExpense, normalizePaymentMethod } from '../utils/inventoryEngine';
 import { CurrencyInput } from '../components/CurrencyInput';
 import { FloatingActionBar } from '../components/FloatingActionBar';
 import { InfoHint } from '../components/InfoHint';
@@ -935,7 +935,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
-                        {t.paymentMethods[exp.paymentMethod]}
+                        {t.paymentMethods[normalizePaymentMethod(exp.paymentMethod)]}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
                         {exp.recordedBy}
@@ -1182,7 +1182,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         {t.common.payment}
                       </label>
                       <div className="grid grid-cols-4 gap-1.5">
-                        {(['cash', 'khqr', 'aba', 'wing'] as PaymentMethod[]).map((pm) => {
+                        {(['cash', 'khqr', 'aba', 'acleda'] as PaymentMethod[]).map((pm) => {
                           const active = paymentMethod === pm;
                           return (
                             <button

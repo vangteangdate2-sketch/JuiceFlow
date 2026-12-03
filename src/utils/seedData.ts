@@ -956,7 +956,7 @@ export function createSeedData(): {
       netTotalKhr: 102000,
       cogsKhr: 36900,
       refundedCogsKhr: 0,
-      paymentMethod: 'wing',
+      paymentMethod: 'acleda',
       customerName: 'Neighborhood Orders',
       note: '',
       recordedBy: 'Dara',

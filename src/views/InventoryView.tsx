@@ -2999,7 +2999,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     onChange={(e) => setPurchasePayment(e.target.value as PaymentMethod)}
                     className="w-full h-11 px-3 text-sm border border-stone-200 dark:border-[#24352C] rounded-lg bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3]"
                   >
-                    {(['cash', 'khqr', 'aba', 'wing'] as PaymentMethod[]).map((pm) => (
+                    {(['cash', 'khqr', 'aba', 'acleda'] as PaymentMethod[]).map((pm) => (
                       <option key={pm} value={pm}>
                         {t.paymentMethods[pm]}
                       </option>

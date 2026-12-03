@@ -3,6 +3,7 @@ import { Banknote, Check, Copy, Printer, X } from 'lucide-react';
 import type { Sale, WorkspaceSettings } from '../types';
 import { formatDateTimeInPhnomPenh, formatKhr, formatUsdRef } from '../utils/format';
 import { formatUsdClean } from '../utils/cashTender';
+import { normalizePaymentMethod } from '../utils/inventoryEngine';
 import { ModalPortal } from './ModalPortal';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -15,7 +16,13 @@ interface ReceiptModalProps {
 export function buildReceiptPlainText(sale: Sale, settings: WorkspaceSettings): string {
   const divider = '--------------------------------';
   const shopName = settings?.name || 'JuiceFlow';
-  const paymentLabel = String(sale.paymentMethod || 'cash').toUpperCase();
+  const normalizedPm = normalizePaymentMethod(sale.paymentMethod);
+  const paymentLabel =
+    normalizedPm === 'aba'
+      ? 'ABA PAY'
+      : normalizedPm === 'acleda'
+        ? 'ACLEDA'
+        : normalizedPm.toUpperCase();
   const statusValue = sale.status || 'completed';
   const saleItems = Array.isArray(sale.items) ? sale.items : [];
   const lines: string[] = [
@@ -92,18 +99,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
 
   if (!sale) return null;
 
+  const normalizedPaymentMethod = normalizePaymentMethod(sale.paymentMethod);
   const paymentMethodLabel =
-    sale.paymentMethod === 'cash'
+    normalizedPaymentMethod === 'cash'
       ? isKm
         ? 'សាច់ប្រាក់'
         : 'Cash'
-      : sale.paymentMethod === 'khqr'
+      : normalizedPaymentMethod === 'khqr'
         ? 'KHQR'
-        : sale.paymentMethod === 'aba'
+        : normalizedPaymentMethod === 'aba'
           ? 'ABA Pay'
-          : sale.paymentMethod === 'wing'
-            ? 'Wing'
-            : String(sale.paymentMethod || 'cash').toUpperCase();
+          : isKm
+            ? 'អេស៊ីលីដា'
+            : 'ACLEDA';
   const netAmount =
     sale.status === 'voided'
       ? 0

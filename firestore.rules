@@ -55,7 +55,7 @@ service cloud.firestore {
     }
 
     function isValidPaymentMethod(pm) {
-      return pm is string && pm in ['cash', 'khqr', 'aba', 'wing'];
+      return pm is string && pm in ['cash', 'khqr', 'aba', 'acleda', 'wing'];
     }
 
     function isValidUnit(u) {

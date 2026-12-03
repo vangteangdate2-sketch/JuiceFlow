@@ -50,6 +50,7 @@ import {
   getProductVariant,
   getSellableProductPacks,
   isSingleUnitSaleAllowed,
+  normalizePaymentMethod,
   resolveBarcodeMatch,
   validateCheckoutStock,
   type StockShortage,
@@ -1073,7 +1074,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
       return;
     }
 
-    // Digital KHQR flow (KHQR, ABA Pay, Wing, ACLEDA, AMK)
+    // Digital KHQR flow (KHQR, ABA Pay, ACLEDA)
     setCheckoutError(null);
     setCheckoutShortages([]);
     const usdRate = Math.max(1, Number(settings.usdRate) || 4000);
@@ -1124,7 +1125,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
     const q = search.trim().toLowerCase();
     return sales.filter((s) => {
       if (!s) return false;
-      if (paymentFilter !== 'all' && s.paymentMethod !== paymentFilter) return false;
+      if (paymentFilter !== 'all' && normalizePaymentMethod(s.paymentMethod) !== paymentFilter)
+        return false;
       if (!q) return true;
       const itemsText = (s.items || [])
         .map(
@@ -2007,7 +2009,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
               {/* Compact Single-Row Payment Method Selector (44px touch height) */}
               <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={t.common.payment}>
-                {(['cash', 'khqr', 'aba', 'wing'] as PaymentMethod[]).map((pm) => {
+                {(['cash', 'khqr', 'aba', 'acleda'] as PaymentMethod[]).map((pm) => {
                   const selected = paymentMethod === pm;
                   return (
                     <button
@@ -2298,7 +2300,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       role="radiogroup"
                       aria-label={t.common.payment}
                     >
-                      {(['cash', 'khqr', 'aba', 'wing'] as PaymentMethod[]).map((pm) => {
+                      {(['cash', 'khqr', 'aba', 'acleda'] as PaymentMethod[]).map((pm) => {
                         const selected = paymentMethod === pm;
                         return (
                           <button
@@ -2370,7 +2372,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:w-full">
-              {(['all', 'cash', 'khqr', 'aba', 'wing'] as const).map((pm) => (
+              {(['all', 'cash', 'khqr', 'aba', 'acleda'] as const).map((pm) => (
                 <button
                   key={pm}
                   type="button"
@@ -2508,7 +2510,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         </td>
                         <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
                           <span className="font-medium text-stone-700 dark:text-[#F1F5F3]">
-                            {t.paymentMethods[sale.paymentMethod] || sale.paymentMethod}
+                            {t.paymentMethods[normalizePaymentMethod(sale.paymentMethod)]}
                           </span>
                           {sale.paymentMethod === 'cash' &&
                             ((sale.cash_received_usd !== null &&
@@ -2870,7 +2872,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   </span>
                 </h2>
                 <p className="text-xs text-stone-500 dark:text-[#94A39B]">
-                  {t.paymentMethods[detailSale.paymentMethod]} · {detailSale.recordedBy} ·{' '}
+                  {t.paymentMethods[normalizePaymentMethod(detailSale.paymentMethod)]} · {detailSale.recordedBy} ·{' '}
                   {detailSale.customerName}
                 </p>
               </div>

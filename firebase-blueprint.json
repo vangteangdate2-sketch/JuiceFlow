@@ -176,7 +176,7 @@
         "netTotalKhr": { "type": "number" },
         "cogsKhr": { "type": "number" },
         "refundedCogsKhr": { "type": "number" },
-        "paymentMethod": { "type": "string", "enum": ["cash", "khqr", "aba", "wing"] },
+        "paymentMethod": { "type": "string", "enum": ["cash", "khqr", "aba", "acleda"] },
         "cash_received_usd": { "type": "number", "description": "USD cash tendered by customer on cash sales, or null for digital payments." },
         "cash_received_khr": { "type": "number", "description": "KHR cash tendered by customer on cash sales, or null for digital payments." },
         "exchange_rate_used": { "type": "number", "description": "POS KHR-per-USD exchange rate applied at checkout for cash sales, or null for digital payments." },

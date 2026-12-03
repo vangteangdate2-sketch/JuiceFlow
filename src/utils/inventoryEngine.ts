@@ -56,7 +56,21 @@ export function roundKhr(val: number): number {
 
 const VALID_UNITS = new Set<IngredientUnit>(['pcs', 'ml', 'L', 'g', 'kg']);
 const VALID_NET_SIZE_UNITS = new Set<NetSizeUnit>(['ml', 'L', 'g', 'kg']);
-const VALID_PAYMENT_METHODS = new Set<PaymentMethod>(['cash', 'khqr', 'aba', 'wing']);
+const VALID_PAYMENT_METHODS = new Set<PaymentMethod>(['cash', 'khqr', 'aba', 'acleda']);
+
+export function normalizePaymentMethod(raw: unknown): PaymentMethod {
+  if (typeof raw !== 'string') return 'cash';
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'wing' || normalized === 'wing pay' || normalized === 'acleda') {
+    return 'acleda';
+  }
+  if (normalized === 'khqr') return 'khqr';
+  if (normalized === 'aba' || normalized === 'aba pay') return 'aba';
+  if (normalized === 'cash') return 'cash';
+  return VALID_PAYMENT_METHODS.has(normalized as PaymentMethod)
+    ? (normalized as PaymentMethod)
+    : 'cash';
+}
 
 export function normalizeIngredient(raw: Partial<Ingredient> & { id: string }): Ingredient {
   const unit: IngredientUnit =
@@ -366,10 +380,7 @@ export function normalizeSale(raw: Partial<Sale> & { id: string }): Sale {
         })
     : [];
 
-  const paymentMethod: PaymentMethod =
-    raw.paymentMethod && VALID_PAYMENT_METHODS.has(raw.paymentMethod)
-      ? raw.paymentMethod
-      : 'cash';
+  const paymentMethod: PaymentMethod = normalizePaymentMethod(raw.paymentMethod);
 
   return {
     id: String(raw.id),
@@ -2095,13 +2106,13 @@ export function computeFinancialReport(params: {
     cash: 0,
     khqr: 0,
     aba: 0,
-    wing: 0,
+    acleda: 0,
   };
   const paymentOrderCountsByMethod: Record<PaymentMethod, number> = {
     cash: 0,
     khqr: 0,
     aba: 0,
-    wing: 0,
+    acleda: 0,
   };
 
   const bucketMap = new Map<string, PeriodBucket>();
@@ -2232,10 +2243,11 @@ export function computeFinancialReport(params: {
     netRevenueKhr += saleNet;
     netCogsKhr += saleNetCogs;
     completedOrderCount += 1;
-    cashInflowsByMethod[sale.paymentMethod] =
-      (cashInflowsByMethod[sale.paymentMethod] || 0) + saleNet;
-    paymentOrderCountsByMethod[sale.paymentMethod] =
-      (paymentOrderCountsByMethod[sale.paymentMethod] || 0) + 1;
+    const normalizedPm = normalizePaymentMethod(sale.paymentMethod);
+    cashInflowsByMethod[normalizedPm] =
+      (cashInflowsByMethod[normalizedPm] || 0) + saleNet;
+    paymentOrderCountsByMethod[normalizedPm] =
+      (paymentOrderCountsByMethod[normalizedPm] || 0) + 1;
 
     const b = ensureBucket(toPeriodKey(sale.saleDate, grouping));
     b.grossSalesKhr += saleGross;

@@ -112,6 +112,7 @@ import {
   buildStockCountPlan,
   buildVoidPlan,
   normalizeIngredient,
+  normalizePaymentMethod,
   normalizeProduct,
   normalizeSale,
   normalizeSettings,
@@ -283,13 +284,19 @@ function loadLocalSnapshot(): LocalSnapshot {
               .map((s) => normalizeSale(s))
           : [];
         const expenses = Array.isArray(parsed.expenses)
-          ? parsed.expenses.filter((e): e is Expense => Boolean(e && typeof e === 'object' && e.id))
+          ? parsed.expenses
+              .filter((e): e is Expense => Boolean(e && typeof e === 'object' && e.id))
+              .map((e) => ({
+                ...e,
+                paymentMethod: normalizePaymentMethod(e.paymentMethod),
+              }))
           : [];
         const purchases = Array.isArray(parsed.purchases)
           ? parsed.purchases
               .filter((p): p is PurchaseRecord => Boolean(p && typeof p === 'object' && p.id))
               .map((p) => ({
                 ...p,
+                paymentMethod: normalizePaymentMethod(p.paymentMethod),
                 itemClassification: (String(p.itemClassification) === 'ingredient'
                   ? 'ingredient'
                   : 'packaged') as StockClassification,
@@ -1471,7 +1478,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               category: d.category as ExpenseCategory,
               scope: (d.scope === 'household' ? 'household' : 'business') as ExpenseScope,
               amountKhr: Number(d.amountKhr) || 0,
-              paymentMethod: d.paymentMethod as PaymentMethod,
+              paymentMethod: normalizePaymentMethod(d.paymentMethod),
               vendor: String(d.vendor || ''),
               note: String(d.note || ''),
               linkedIngredientId: String(d.linkedIngredientId || ''),
@@ -1507,7 +1514,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               unit: d.unit,
               totalCostKhr: Number(d.totalCostKhr) || 0,
               unitCostKhr: Number(d.unitCostKhr) || 0,
-              paymentMethod: d.paymentMethod as PaymentMethod,
+              paymentMethod: normalizePaymentMethod(d.paymentMethod),
               supplier: String(d.supplier || ''),
               ...(d.barcodeScanned ? { barcodeScanned: String(d.barcodeScanned) } : {}),
               note: String(d.note || ''),
@@ -4284,7 +4291,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       setExpenses(
         Array.isArray(parsed.expenses)
-          ? parsed.expenses.filter((e): e is Expense => Boolean(e && typeof e === 'object' && e.id))
+          ? parsed.expenses
+              .filter((e): e is Expense => Boolean(e && typeof e === 'object' && e.id))
+              .map((e) => ({
+                ...e,
+                paymentMethod: normalizePaymentMethod(e.paymentMethod),
+              }))
           : []
       );
       setPurchases(
@@ -4293,6 +4305,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               .filter((p): p is PurchaseRecord => Boolean(p && typeof p === 'object' && p.id))
               .map((p) => ({
                 ...p,
+                paymentMethod: normalizePaymentMethod(p.paymentMethod),
                 itemClassification: (String(p.itemClassification) === 'ingredient'
                   ? 'ingredient'
                   : 'packaged') as StockClassification,
@@ -4528,7 +4541,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               category: d.category as ExpenseCategory,
               scope: (d.scope === 'household' ? 'household' : 'business') as ExpenseScope,
               amountKhr: Number(d.amountKhr) || 0,
-              paymentMethod: d.paymentMethod as PaymentMethod,
+              paymentMethod: normalizePaymentMethod(d.paymentMethod),
               vendor: String(d.vendor || ''),
               note: String(d.note || ''),
               linkedIngredientId: String(d.linkedIngredientId || ''),
@@ -4561,7 +4574,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               unit: d.unit,
               totalCostKhr: Number(d.totalCostKhr) || 0,
               unitCostKhr: Number(d.unitCostKhr) || 0,
-              paymentMethod: d.paymentMethod as PaymentMethod,
+              paymentMethod: normalizePaymentMethod(d.paymentMethod),
               supplier: String(d.supplier || ''),
               ...(d.barcodeScanned ? { barcodeScanned: String(d.barcodeScanned) } : {}),
               note: String(d.note || ''),

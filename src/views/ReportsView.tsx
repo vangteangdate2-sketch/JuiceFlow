@@ -17,12 +17,11 @@ import {
   ChevronDown,
   CupSoda,
   Download,
+  Landmark,
   Layers,
   Package,
   QrCode,
   SlidersHorizontal,
-  Smartphone,
-  Sparkles,
   Wallet,
   Wheat,
 } from 'lucide-react';
@@ -40,6 +39,7 @@ import {
 import {
   computeFinancialReport,
   isLegacyInventoryPurchaseExpense,
+  normalizePaymentMethod,
   type ReportGrouping,
 } from '../utils/inventoryEngine';
 import {
@@ -141,9 +141,12 @@ export const ReportsView: React.FC = () => {
     return `${dateRange.start} – ${dateRange.end}`;
   }, [preset, dateRange, isKm]);
 
+  const showGroupingToggle = preset !== 'today';
+  const effectiveGrouping: ReportGrouping = showGroupingToggle ? grouping : 'daily';
+
   const handlePresetChange = (next: PeriodPreset) => {
     setPreset(next);
-    if (grouping === 'yearly') {
+    if (next === 'today' || grouping === 'yearly') {
       setGrouping('daily');
     }
   };
@@ -160,27 +163,42 @@ export const ReportsView: React.FC = () => {
         categoryFilterId: categoryFilter,
         dateStart: dateRange.start,
         dateEnd: dateRange.end,
-        grouping,
+        grouping: effectiveGrouping,
       }),
-    [sales, expenses, purchases, products, ingredients, categories, categoryFilter, dateRange, grouping]
+    [
+      sales,
+      expenses,
+      purchases,
+      products,
+      ingredients,
+      categories,
+      categoryFilter,
+      dateRange,
+      effectiveGrouping,
+    ]
   );
 
   // Payment Method Breakdown with transaction counts & exact reconciliation totals
   const paymentReconciliation = useMemo(() => {
-    const methods: PaymentMethod[] = ['cash', 'khqr', 'aba', 'wing'];
+    const methods: PaymentMethod[] = ['cash', 'khqr', 'aba', 'acleda'];
     const txCounts = report.paymentOrderCountsByMethod;
-    const cashOutByMethod: Record<PaymentMethod, number> = { cash: 0, khqr: 0, aba: 0, wing: 0 };
+    const cashOutByMethod: Record<PaymentMethod, number> = {
+      cash: 0,
+      khqr: 0,
+      aba: 0,
+      acleda: 0,
+    };
 
     for (const p of purchases) {
       if (p.purchaseDate < dateRange.start || p.purchaseDate > dateRange.end) continue;
-      const pm = methods.includes(p.paymentMethod) ? p.paymentMethod : 'cash';
+      const pm = normalizePaymentMethod(p.paymentMethod);
       cashOutByMethod[pm] += p.totalCostKhr;
     }
 
     for (const e of expenses) {
       if (e.expenseDate < dateRange.start || e.expenseDate > dateRange.end) continue;
       if (e.scope !== 'business') continue;
-      const pm = methods.includes(e.paymentMethod) ? e.paymentMethod : 'cash';
+      const pm = normalizePaymentMethod(e.paymentMethod);
       cashOutByMethod[pm] += e.amountKhr;
     }
 
@@ -221,81 +239,45 @@ export const ReportsView: React.FC = () => {
     report.paymentOrderCountsByMethod,
   ]);
 
-  // Plain-English Financial Takeaway Banner
-  const financialTakeaway = useMemo(() => {
-    const revKhr = formatKhr(report.netRevenueKhr);
-    const revUsd = formatUsdRef(report.netRevenueKhr, usdRate);
-    const cogsKhr = formatKhr(report.netCogsKhr);
-    const gpKhr = formatKhr(report.grossProfitKhr);
-    const gpUsd = formatUsdRef(report.grossProfitKhr, usdRate);
-    const opExKhr = formatKhr(report.operatingExpensesKhr);
+  // Compact 1-line actionable insight note (hidden completely when period has 0 orders & 0 OpEx)
+  const compactStatusNote = useMemo(() => {
+    const hasActivity = report.completedOrderCount > 0 || report.operatingExpensesKhr > 0;
+    if (!hasActivity) return null;
+
     const netKhr = formatKhr(report.netProfitKhr);
     const netUsd = formatUsdRef(report.netProfitKhr, usdRate);
 
     if (activeCategoryName) {
-      if (isKm) {
-        if (report.completedOrderCount === 0) {
-          return {
-            headline: `មិនមានការកុម្ម៉ង់សម្រាប់ប្រភេទ "${activeCategoryName}" ក្នុងអំឡុងពេល ${periodLabel} ទេ។`,
-            detail: 'សូមជ្រើសរើសប្រភេទផ្សេង ឬចុច កំណត់ឡើងវិញ ដើម្បីមើលទិន្នន័យសរុបទាំងហាង។',
-          };
-        }
-        return {
-          headline: `ក្នុងអំឡុងពេល ${periodLabel} ប្រភេទ "${activeCategoryName}" រកបានចំណូលសុទ្ធ ${revKhr} (${revUsd}) ពី ${report.unitsSoldNet} មុខ (${report.completedOrderCount} វិក្កយបត្រ)។`,
-          detail: `ថ្លៃដើមទំនិញលក់ (COGS) សរុប ${cogsKhr} ប្រាក់ចំណេញដុល ${gpKhr} (${gpUsd}, អត្រាចំណេញដុល ${report.grossMarginPct}%)។ ចំណាយប្រតិបត្តិការទូទាំងហាង (${opExKhr}) ត្រូវបានបង្ហាញដាច់ដោយឡែក។`,
-        };
-      }
-      if (report.completedOrderCount === 0) {
-        return {
-          headline: `No completed orders found in "${activeCategoryName}" for ${periodLabel}.`,
-          detail: 'Pick another category above or tap Reset to view shop-wide totals.',
-        };
-      }
-      return {
-        headline: `For ${periodLabel}, "${activeCategoryName}" earned ${revKhr} (${revUsd}) across ${report.unitsSoldNet} ${
-          report.unitsSoldNet === 1 ? 'unit' : 'units'
-        } (${report.completedOrderCount} ${report.completedOrderCount === 1 ? 'order' : 'orders'}).`,
-        detail: `Ingredient & unit COGS totaled ${cogsKhr}, leaving ${gpKhr} (${gpUsd}, ${report.grossMarginPct}% gross margin). Shop-wide operating expenses (${opExKhr}) are shown separately.`,
-      };
+      if (report.completedOrderCount === 0) return null;
+      return isKm
+        ? `${periodLabel} · ${activeCategoryName}៖ ${report.unitsSoldNet} មុខ (${report.completedOrderCount} វិក្កយបត្រ) · អត្រាចំណេញដុល ${report.grossMarginPct}% · ចំណេញដុល ${formatKhr(report.grossProfitKhr)}`
+        : `${periodLabel} · ${activeCategoryName}: ${report.unitsSoldNet} ${
+            report.unitsSoldNet === 1 ? 'unit' : 'units'
+          } across ${report.completedOrderCount} ${
+            report.completedOrderCount === 1 ? 'order' : 'orders'
+          } · ${report.grossMarginPct}% gross margin · Gross profit ${formatKhr(report.grossProfitKhr)}`;
     }
 
-    if (isKm) {
-      if (report.completedOrderCount === 0 && report.operatingExpensesKhr === 0) {
-        return {
-          headline: `មិនទាន់មានទិន្នន័យលក់ ឬចំណាយប្រតិបត្តិការសម្រាប់ ${periodLabel} ទេ។`,
-          detail: 'សូមជ្រើសរើសកាលបរិច្ឆេទផ្សេង ឬកត់ត្រាការលក់ថ្មីលើ POS ដើម្បីមើលរបាយការណ៍ចំណេញ-ខាត។',
-        };
-      }
-      return {
-        headline: `ក្នុងអំឡុងពេល ${periodLabel} ហាងរកបានចំណូលសុទ្ធ ${revKhr} (${revUsd}) ពី ${report.completedOrderCount} វិក្កយបត្រ។`,
-        detail: `បន្ទាប់ពីដកថ្លៃដើមទំនិញលក់ ${cogsKhr} និងចំណាយប្រតិបត្តិការ ${opExKhr} ប្រាក់ចំណេញសុទ្ធគឺ ${netKhr} (${netUsd}, អត្រាចំណេញសុទ្ធ ${report.netMarginPct}%)។`,
-      };
+    if (report.completedOrderCount === 0 && report.operatingExpensesKhr > 0) {
+      return isKm
+        ? `${periodLabel} · ចំណាយប្រតិបត្តិការ ${formatKhr(report.operatingExpensesKhr)} (${formatUsdRef(report.operatingExpensesKhr, usdRate)}) ដោយមិនទាន់មានការលក់។`
+        : `${periodLabel} · ${formatKhr(report.operatingExpensesKhr)} (${formatUsdRef(report.operatingExpensesKhr, usdRate)}) in operating expenses with no completed sales yet.`;
     }
 
-    if (report.completedOrderCount === 0 && report.operatingExpensesKhr === 0) {
-      return {
-        headline: `No sales or operating expenses recorded for ${periodLabel}.`,
-        detail: 'Switch periods above or log new POS sales to see your live revenue, COGS, and net income takeaway.',
-      };
-    }
-
-    return {
-      headline: `For ${periodLabel}, your shop earned ${revKhr} (${revUsd}) across ${report.completedOrderCount} ${
-        report.completedOrderCount === 1 ? 'order' : 'orders'
-      }.`,
-      detail: `After ${cogsKhr} in ingredient & unit COGS and ${opExKhr} in operating expenses, net income is ${netKhr} (${netUsd}, ${report.netMarginPct}% net margin).`,
-    };
+    return isKm
+      ? `${periodLabel} · ${report.completedOrderCount} វិក្កយបត្រ · អត្រាចំណេញដុល ${report.grossMarginPct}% · ប្រាក់ចំណេញសុទ្ធ ${netKhr} (${netUsd}, ${report.netMarginPct}%)`
+      : `${periodLabel} · ${report.completedOrderCount} ${
+          report.completedOrderCount === 1 ? 'order' : 'orders'
+        } · ${report.grossMarginPct}% gross margin · Net income ${netKhr} (${netUsd}, ${report.netMarginPct}%)`;
   }, [
     activeCategoryName,
-    report.netRevenueKhr,
-    report.netCogsKhr,
-    report.grossProfitKhr,
-    report.grossMarginPct,
+    report.completedOrderCount,
     report.operatingExpensesKhr,
+    report.unitsSoldNet,
+    report.grossMarginPct,
+    report.grossProfitKhr,
     report.netProfitKhr,
     report.netMarginPct,
-    report.completedOrderCount,
-    report.unitsSoldNet,
     usdRate,
     periodLabel,
     isKm,
@@ -331,11 +313,11 @@ export const ReportsView: React.FC = () => {
     () =>
       report.series.map((bucket) => ({
         ...bucket,
-        label: grouping === 'daily' ? bucket.periodKey.slice(5) : bucket.periodKey,
+        label: effectiveGrouping === 'daily' ? bucket.periodKey.slice(5) : bucket.periodKey,
         cashOutflowsKhr: bucket.inventoryPurchasesKhr + bucket.operatingExpensesKhr,
         totalPnlCostKhr: bucket.cogsKhr + bucket.operatingExpensesKhr,
       })),
-    [report.series, grouping]
+    [report.series, effectiveGrouping]
   );
 
   const handleExportCsv = () => {
@@ -348,7 +330,7 @@ export const ReportsView: React.FC = () => {
       ['JuiceFlow Financial Report', settings.name],
       ['Period', `${dateRange.start} to ${dateRange.end}`],
       ['Category Filter', activeCategoryName || 'All Categories'],
-      ['Grouping', grouping],
+      ['Grouping', effectiveGrouping],
       ['Timezone', BUSINESS_TIMEZONE],
       ['Currency', 'KHR'],
       [],
@@ -397,9 +379,9 @@ export const ReportsView: React.FC = () => {
         paymentReconciliation.rows.find((r) => r.method === 'aba')?.txCount ?? 0,
       ],
       [
-        '  Wing',
-        report.cashInflowsByMethod.wing,
-        paymentReconciliation.rows.find((r) => r.method === 'wing')?.txCount ?? 0,
+        '  ACLEDA',
+        report.cashInflowsByMethod.acleda,
+        paymentReconciliation.rows.find((r) => r.method === 'acleda')?.txCount ?? 0,
       ],
       ['Inventory Purchases Cash Outflow', -report.inventoryPurchasesCashOutKhr, ''],
       ['Operating Expenses Cash Outflow', -report.operatingExpensesCashOutKhr, ''],
@@ -427,7 +409,7 @@ export const ReportsView: React.FC = () => {
         s.saleDate,
         s.orderNumber,
         s.status,
-        s.paymentMethod,
+        normalizePaymentMethod(s.paymentMethod),
         s.totalKhr,
         s.refundedKhr ?? 0,
         s.netTotalKhr ?? s.totalKhr,
@@ -453,7 +435,7 @@ export const ReportsView: React.FC = () => {
         p.quantity,
         p.unit,
         p.supplier,
-        p.paymentMethod,
+        normalizePaymentMethod(p.paymentMethod),
         p.totalCostKhr,
       ]),
       [],
@@ -473,13 +455,17 @@ export const ReportsView: React.FC = () => {
   };
 
   const getPaymentMeta = (pm: PaymentMethod) => {
+    const monochromeIcon =
+      'bg-stone-100/80 text-stone-600 border-stone-200/80 dark:bg-[#18251F] dark:text-[#94A39B] dark:border-[#24352C]';
+    const digitalBar = 'bg-stone-500/75 dark:bg-[#34D399]/65';
+
     if (pm === 'cash') {
       return {
         label: isKm ? 'សាច់ប្រាក់' : 'Cash',
         sub: isKm ? 'ថតដាក់ប្រាក់ផ្ទាល់' : 'Physical cash drawer',
         icon: Banknote,
         accent:
-          'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-[#064E3B]/70 dark:text-[#6EE7B7] dark:border-[#10B981]/35',
+          'bg-emerald-50/80 text-[#0F5C43] border-emerald-200/70 dark:bg-[#064E3B]/55 dark:text-[#6EE7B7] dark:border-[#10B981]/30',
         barColor: 'bg-[#0F5C43] dark:bg-[#10B981]',
       };
     }
@@ -488,9 +474,8 @@ export const ReportsView: React.FC = () => {
         label: 'KHQR',
         sub: isKm ? 'ស្កេនកូដបាគង KHQR' : 'Bakong QR transfer',
         icon: QrCode,
-        accent:
-          'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-500/35',
-        barColor: 'bg-sky-600 dark:bg-sky-400',
+        accent: monochromeIcon,
+        barColor: digitalBar,
       };
     }
     if (pm === 'aba') {
@@ -498,18 +483,16 @@ export const ReportsView: React.FC = () => {
         label: 'ABA Pay',
         sub: isKm ? 'ផ្ទេរប្រាក់ ABA' : 'ABA digital transfer',
         icon: Building2,
-        accent:
-          'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-500/35',
-        barColor: 'bg-indigo-600 dark:bg-indigo-400',
+        accent: monochromeIcon,
+        barColor: digitalBar,
       };
     }
     return {
-      label: 'Wing',
-      sub: isKm ? 'កាបូបលុយអេឡិចត្រូនិក Wing' : 'Wing mobile wallet',
-      icon: Smartphone,
-      accent:
-        'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-500/35',
-      barColor: 'bg-amber-500 dark:bg-amber-400',
+      label: isKm ? 'អេស៊ីលីដា' : 'ACLEDA',
+      sub: isKm ? 'ផ្ទេរប្រាក់តាមធនាគារ អេស៊ីលីដា' : 'ACLEDA bank transfer',
+      icon: Landmark,
+      accent: monochromeIcon,
+      barColor: digitalBar,
     };
   };
 
@@ -548,15 +531,16 @@ export const ReportsView: React.FC = () => {
       </div>
 
       {/* ================================================================== */}
-      {/* 1. CLEAN PERIOD SELECTOR (TODAY / THIS WEEK / THIS MONTH / CUSTOM) */}
+      {/* 1. DECLUTTERED PERIOD & FILTER BAR                                 */}
       {/* ================================================================== */}
-      <div className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl p-4 space-y-3">
+      <div className="bg-white dark:bg-[#131D18] border border-stone-200/90 dark:border-[#24352C] rounded-xl p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Primary Date Range Control */}
           <div className="overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1 max-md:w-full">
             <div
               role="tablist"
               aria-label={isKm ? 'ជ្រើសរើសរយៈពេលរបាយការណ៍' : 'Report period'}
-              className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] rounded-xl"
+              className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100/90 dark:bg-[#0F1814] border border-stone-200/70 dark:border-[#24352C] rounded-xl"
             >
               {(
                 [
@@ -576,7 +560,7 @@ export const ReportsView: React.FC = () => {
                     onClick={() => handlePresetChange(key)}
                     className={`h-11 px-3.5 inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] shadow-xs'
+                        ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] border border-stone-200/80 dark:border-transparent'
                         : 'text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
                     }`}
                   >
@@ -588,32 +572,37 @@ export const ReportsView: React.FC = () => {
             </div>
           </div>
 
+          {/* Secondary Controls: Multi-day Group By (hidden on Today) + Category Filters */}
           <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar">
-            <span className="text-xs font-medium text-stone-500 dark:text-[#94A39B] whitespace-nowrap shrink-0">
-              {isKm ? 'បែងចែកតាម៖' : 'Group by:'}
-            </span>
-            <div className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] rounded-xl shrink-0">
-              {(
-                [
-                  ['daily', isKm ? 'ប្រចាំថ្ងៃ' : 'Daily'],
-                  ['monthly', isKm ? 'ប្រចាំខែ' : 'Monthly'],
-                  ['yearly', isKm ? 'ប្រចាំឆ្នាំ' : 'Yearly'],
-                ] as const
-              ).map(([grp, lbl]) => (
-                <button
-                  key={grp}
-                  type="button"
-                  onClick={() => setGrouping(grp)}
-                  className={`h-9 px-3 text-xs font-semibold rounded-lg transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
-                    grouping === grp
-                      ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] shadow-xs'
-                      : 'text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
+            {showGroupingToggle && (
+              <div className="inline-flex items-center gap-2 shrink-0">
+                <span className="text-xs font-medium text-stone-500 dark:text-[#94A39B] whitespace-nowrap shrink-0">
+                  {isKm ? 'បែងចែកតាម៖' : 'Group by:'}
+                </span>
+                <div className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100/90 dark:bg-[#0F1814] border border-stone-200/70 dark:border-[#24352C] rounded-xl shrink-0">
+                  {(
+                    [
+                      ['daily', isKm ? 'ប្រចាំថ្ងៃ' : 'Daily'],
+                      ['monthly', isKm ? 'ប្រចាំខែ' : 'Monthly'],
+                      ['yearly', isKm ? 'ប្រចាំឆ្នាំ' : 'Yearly'],
+                    ] as const
+                  ).map(([grp, lbl]) => (
+                    <button
+                      key={grp}
+                      type="button"
+                      onClick={() => setGrouping(grp)}
+                      className={`h-9 px-3 text-xs font-semibold rounded-lg transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
+                        grouping === grp
+                          ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] border border-stone-200/80 dark:border-transparent'
+                          : 'text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <button
               type="button"
@@ -622,14 +611,14 @@ export const ReportsView: React.FC = () => {
               aria-controls="reports-category-filters"
               className={`inline-flex items-center gap-1.5 h-11 px-3.5 text-xs font-semibold rounded-[10px] transition-all active:scale-[0.97] whitespace-nowrap border ${
                 filtersOpen || activeFilterCount > 0
-                  ? 'bg-stone-100 dark:bg-[#18251F] border-transparent dark:border-[#24352C] text-stone-900 dark:text-[#F1F5F3] hover:bg-stone-200/70 dark:hover:bg-[#1F3028]'
+                  ? 'bg-stone-100 dark:bg-[#18251F] border-stone-200/70 dark:border-[#24352C] text-stone-900 dark:text-[#F1F5F3] hover:bg-stone-200/70 dark:hover:bg-[#1F3028]'
                   : 'bg-transparent border-transparent text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3] hover:bg-stone-100 dark:hover:bg-[#1F3028]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#0D5C3E] dark:text-[#10B981] shrink-0" />
               <span>{isKm ? 'តម្រង' : 'Filters'}</span>
               {activeFilterCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono-num font-semibold bg-[#0D5C3E]/12 text-[#0D5C3E] dark:bg-[#10B981]/20 dark:text-[#6EE7B7]">
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono-num tabular-nums font-semibold bg-[#0D5C3E]/12 text-[#0D5C3E] dark:bg-[#10B981]/20 dark:text-[#6EE7B7]">
                   {activeFilterCount}
                 </span>
               )}
@@ -640,14 +629,15 @@ export const ReportsView: React.FC = () => {
               />
             </button>
 
-            <button
-              type="button"
-              disabled={activeFilterCount === 0}
-              onClick={() => setCategoryFilter('all')}
-              className="inline-flex items-center justify-center h-11 px-3 text-xs font-semibold text-[#0D5C3E] dark:text-[#34D399] hover:underline disabled:text-stone-400 dark:disabled:text-[#94A39B]/40 disabled:no-underline disabled:cursor-default rounded-lg transition-colors active:scale-[0.97] whitespace-nowrap"
-            >
-              {isKm ? 'កំណត់ឡើងវិញ' : 'Reset'}
-            </button>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className="inline-flex items-center justify-center h-11 px-3 text-xs font-semibold text-[#0D5C3E] dark:text-[#34D399] hover:underline rounded-lg transition-colors active:scale-[0.97] whitespace-nowrap"
+              >
+                {isKm ? 'កំណត់ឡើងវិញ' : 'Reset'}
+              </button>
+            )}
           </div>
         </div>
 
@@ -664,7 +654,7 @@ export const ReportsView: React.FC = () => {
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="h-11 px-3 font-mono-num bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] border border-stone-200 dark:border-[#24352C] rounded-lg"
+              className="h-11 px-3 font-mono-num tabular-nums bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] border border-stone-200 dark:border-[#24352C] rounded-lg"
             />
             <label htmlFor="report-to" className="font-medium text-stone-500 dark:text-[#94A39B]">
               {t.reports.to}
@@ -674,7 +664,7 @@ export const ReportsView: React.FC = () => {
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="h-11 px-3 font-mono-num bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] border border-stone-200 dark:border-[#24352C] rounded-lg"
+              className="h-11 px-3 font-mono-num tabular-nums bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] border border-stone-200 dark:border-[#24352C] rounded-lg"
             />
           </div>
         )}
@@ -701,33 +691,22 @@ export const ReportsView: React.FC = () => {
       </div>
 
       {/* ================================================================== */}
-      {/* 2. PLAIN-ENGLISH FINANCIAL TAKEAWAY BANNER                         */}
+      {/* 2. COMPACT 1-LINE STATUS NOTE (ONLY WHEN ACTIONABLE DATA EXISTS)   */}
       {/* ================================================================== */}
-      <section
-        aria-label={isKm ? 'សង្ខេបហិរញ្ញវត្ថុ' : 'Financial Takeaway'}
-        className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl px-4 sm:px-5 py-4 flex items-start gap-3.5"
-      >
-        <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-[#064E3B]/70 border border-emerald-200/80 dark:border-[#10B981]/30 flex items-center justify-center shrink-0 mt-0.5">
-          <Sparkles className="w-4 h-4 text-[#0F5C43] dark:text-[#34D399]" />
-        </div>
-        <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0F5C43] dark:text-[#34D399]">
-            {isKm ? 'សង្ខេបហិរញ្ញវត្ថុ' : 'Financial Takeaway'}
-          </p>
-          <p className="text-sm sm:text-[15px] leading-relaxed text-stone-900 dark:text-[#F1F5F3] font-medium">
-            {financialTakeaway.headline}{' '}
-            <span className="text-stone-600 dark:text-[#94A39B] font-normal">
-              {financialTakeaway.detail}
-            </span>
-          </p>
-        </div>
-      </section>
+      {compactStatusNote && (
+        <p
+          aria-label={isKm ? 'សង្ខេបហិរញ្ញវត្ថុ' : 'Financial summary'}
+          className="px-1 text-xs text-stone-600 dark:text-[#94A39B] font-mono-num tabular-nums leading-relaxed"
+        >
+          {compactStatusNote}
+        </p>
+      )}
 
       {/* ================================================================== */}
-      {/* 3. 4-COLUMN EXECUTIVE KPI STRIP (2x2 paired cards on <768px)       */}
+      {/* 3. CRISP KPI SUMMARY STRIP (4-COL DESKTOP / 2x2 MOBILE)            */}
       {/* ================================================================== */}
-      <div className="md:bg-white md:dark:bg-[#131D18] md:border md:border-stone-200 md:dark:border-[#24352C] md:rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 md:divide-y-0 md:divide-x md:divide-stone-200 md:dark:divide-[#24352C] max-md:grid-cols-2 max-md:gap-2.5">
-        <div className="p-5 max-md:p-3.5 max-md:order-1 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
+      <div className="md:bg-white md:dark:bg-[#131D18] md:border md:border-stone-200/90 md:dark:border-[#24352C] md:rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 md:divide-y-0 md:divide-x md:divide-stone-200/80 md:dark:divide-[#24352C] max-md:grid-cols-2 max-md:gap-2.5">
+        <div className="p-5 sm:p-6 max-md:p-3.5 max-md:order-1 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200/90 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
             <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ចំណូលសុទ្ធ' : 'Net Revenue'}
@@ -742,16 +721,16 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីចំណូលសុទ្ធ' : 'About Net Revenue'}
             />
           </div>
-          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+          <p className="mt-2 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold tracking-tight text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(report.netRevenueKhr)}
           </p>
-          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
+          <p className="mt-1.5 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {formatUsdRef(report.netRevenueKhr, usdRate)} · {report.completedOrderCount}{' '}
             {t.dashboard.ordersCount}
           </p>
         </div>
 
-        <div className="p-5 max-md:p-3.5 max-md:order-3 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
+        <div className="p-5 sm:p-6 max-md:p-3.5 max-md:order-3 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200/90 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
             <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ថ្លៃដើមទំនិញលក់ & អត្រាចំណេញដុល' : 'COGS & Gross Margin %'}
@@ -766,19 +745,19 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីថ្លៃដើមទំនិញលក់' : 'About COGS & Gross Margin %'}
             />
           </div>
-          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+          <p className="mt-2 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold tracking-tight text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(report.netCogsKhr)}
           </p>
-          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
+          <p className="mt-1.5 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {isKm ? 'អត្រាចំណេញដុល' : 'Gross Margin'}:{' '}
-            <strong className="text-emerald-700 dark:text-[#34D399]">
+            <strong className="font-semibold text-[#0F5C43] dark:text-[#34D399]">
               {report.grossMarginPct}%
             </strong>{' '}
             · {formatUsdRef(report.netCogsKhr, usdRate)}
           </p>
         </div>
 
-        <div className="p-5 max-md:p-3.5 max-md:order-4 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
+        <div className="p-5 sm:p-6 max-md:p-3.5 max-md:order-4 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200/90 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
             <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ចំណាយប្រតិបត្តិការ' : 'Operating Expenses'}
@@ -793,10 +772,10 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីចំណាយប្រតិបត្តិការ' : 'About Operating Expenses'}
             />
           </div>
-          <p className="mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+          <p className="mt-2 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold tracking-tight text-stone-900 dark:text-[#F1F5F3] truncate">
             {formatKhr(report.operatingExpensesKhr)}
           </p>
-          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
+          <p className="mt-1.5 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {formatUsdRef(report.operatingExpensesKhr, usdRate)}
             {activeCategoryName && (
               <span className="font-sans"> · {isKm ? 'ទូទាំងហាង' : 'shop-wide'}</span>
@@ -804,7 +783,7 @@ export const ReportsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="p-5 max-md:p-3.5 max-md:order-2 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
+        <div className="p-5 sm:p-6 max-md:p-3.5 max-md:order-2 max-md:bg-white max-md:dark:bg-[#131D18] max-md:border max-md:border-stone-200/90 max-md:dark:border-[#24352C] max-md:rounded-xl min-w-0">
           <div className="flex flex-wrap items-center gap-x-1">
             <p className="text-xs max-md:text-[11px] font-medium text-stone-500 dark:text-[#94A39B] max-md:truncate">
               {isKm ? 'ប្រាក់ចំណេញសុទ្ធ' : 'Net Income'}
@@ -820,28 +799,28 @@ export const ReportsView: React.FC = () => {
             />
           </div>
           <p
-            className={`mt-1.5 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold truncate ${
+            className={`mt-2 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold tracking-tight truncate ${
               report.netProfitKhr >= 0
-                ? 'text-emerald-700 dark:text-[#34D399]'
+                ? 'text-[#0F5C43] dark:text-[#34D399]'
                 : 'text-red-700 dark:text-[#F87171]'
             }`}
           >
             {formatKhr(report.netProfitKhr)}
           </p>
-          <p className="mt-1 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
+          <p className="mt-1.5 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {t.reports.netMargin}: {report.netMarginPct}% · {formatUsdRef(report.netProfitKhr, usdRate)}
           </p>
         </div>
       </div>
 
       {/* ================================================================== */}
-      {/* 4. DEDICATED PAYMENT METHOD BREAKDOWN (CASH vs DIGITAL RECONCILE)  */}
+      {/* 4. UNIFIED PAYMENT METHOD BREAKDOWN (CASH, KHQR, ABA PAY, ACLEDA)  */}
       {/* ================================================================== */}
-      <section className="bg-white dark:bg-[#131D18] border border-stone-200 dark:border-[#24352C] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-stone-200 dark:border-[#24352C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-white dark:bg-[#131D18] border border-stone-200/90 dark:border-[#24352C] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-stone-200/80 dark:border-[#24352C] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <Wallet className="w-4 h-4 text-[#0F5C43] dark:text-[#34D399] shrink-0" />
-            <h2 className="font-display text-base sm:text-lg font-bold text-stone-900 dark:text-[#F1F5F3]">
+            <h2 className="font-display text-base sm:text-lg font-semibold text-stone-900 dark:text-[#F1F5F3]">
               {isKm ? 'ការបែងចែកតាមវិធីទូទាត់' : 'Payment Method Breakdown'}
             </h2>
             <InfoHint
@@ -849,33 +828,38 @@ export const ReportsView: React.FC = () => {
               label={isKm ? 'អំពីការផ្ទៀងផ្ទាត់វិធីទូទាត់' : 'About Payment Method Breakdown'}
               text={
                 isKm
-                  ? 'ផ្ទៀងផ្ទាត់សាច់ប្រាក់ក្នុងថតជាមួយការផ្ទេរប្រាក់តាមធនាគារ (KHQR, ABA Pay, Wing) ព្រមទាំងចំនួនប្រតិបត្តិការជាក់លាក់។'
-                  : 'Reconcile your physical cash drawer against digital bank transfers (KHQR, ABA Pay, Wing) with exact transaction counts and net totals.'
+                  ? 'ផ្ទៀងផ្ទាត់សាច់ប្រាក់ក្នុងថតជាមួយការផ្ទេរប្រាក់តាមធនាគារ (KHQR, ABA Pay, អេស៊ីលីដា) ព្រមទាំងចំនួនប្រតិបត្តិការជាក់លាក់។'
+                  : 'Reconcile your physical cash drawer against digital bank transfers (KHQR, ABA Pay, ACLEDA) with exact transaction counts and net totals.'
               }
             />
           </div>
 
-          {/* Drawer vs Digital Summary Pill */}
-          <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-[#064E3B]/60 border border-emerald-200 dark:border-[#10B981]/35 text-emerald-900 dark:text-[#A7F3D0] font-semibold">
-              <Banknote className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {isKm ? 'សាច់ប្រាក់' : 'Cash Drawer'}: {formatKhr(paymentReconciliation.cashInKhr)}
-              </span>
+          {/* Quiet Typographic Summary (Cash Drawer · Digital Bank) */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono-num tabular-nums text-stone-600 dark:text-[#94A39B]">
+            <span>
+              <span className="font-sans text-stone-500 dark:text-[#94A39B]">
+                {isKm ? 'សាច់ប្រាក់' : 'Cash Drawer'}:
+              </span>{' '}
+              <strong className="font-semibold text-[#0F5C43] dark:text-[#34D399]">
+                {formatKhr(paymentReconciliation.cashInKhr)}
+              </strong>
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-[#18251F] border border-stone-200 dark:border-[#24352C] text-stone-800 dark:text-[#D5DFDA] font-semibold">
-              <Building2 className="w-3.5 h-3.5 shrink-0 text-stone-500 dark:text-[#94A39B]" />
-              <span>
-                {isKm ? 'ផ្ទេរតាមធនាគារ' : 'Digital Bank'}:{' '}
-                {formatKhr(paymentReconciliation.digitalTotalKhr)} (
-                {paymentReconciliation.digitalTxCount}{' '}
-                {isKm ? 'ដង' : 'tx'})
-              </span>
+            <span aria-hidden="true" className="text-stone-300 dark:text-[#2F4539]">
+              ·
+            </span>
+            <span>
+              <span className="font-sans text-stone-500 dark:text-[#94A39B]">
+                {isKm ? 'ផ្ទេរតាមធនាគារ' : 'Digital Bank'}:
+              </span>{' '}
+              <strong className="font-semibold text-stone-900 dark:text-[#F1F5F3]">
+                {formatKhr(paymentReconciliation.digitalTotalKhr)}
+              </strong>{' '}
+              ({paymentReconciliation.digitalTxCount} {isKm ? 'ដង' : 'tx'})
             </span>
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 max-md:p-3.5 space-y-4">
+        <div className="p-4 sm:p-5 max-md:p-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 max-md:grid-cols-2 max-md:gap-2.5">
             {paymentReconciliation.rows.map((row) => {
               const meta = getPaymentMeta(row.method);
@@ -883,17 +867,17 @@ export const ReportsView: React.FC = () => {
               return (
                 <div
                   key={row.method}
-                  className="p-4 max-md:p-3 rounded-xl border border-stone-200 dark:border-[#24352C] bg-stone-50/50 dark:bg-[#0F1814] flex flex-col justify-between gap-3 max-md:gap-2 pos-lift min-w-0"
+                  className="p-4 max-md:p-3 rounded-xl border border-stone-200/80 dark:border-[#24352C] bg-white dark:bg-[#131D18] flex flex-col justify-between gap-3.5 max-md:gap-2.5 min-w-0 transition-colors hover:border-stone-300 dark:hover:border-[#32493D]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center shrink-0 ${meta.accent}`}
+                        className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center shrink-0 ${meta.accent}`}
                       >
                         <Icon className="w-4 h-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-stone-900 dark:text-[#F1F5F3] truncate">
+                        <p className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
                           {meta.label}
                         </p>
                         <p className="text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
@@ -901,20 +885,20 @@ export const ReportsView: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-[#18251F] border border-stone-200 dark:border-[#24352C] text-stone-700 dark:text-[#D5DFDA] whitespace-nowrap">
+                    <span className="font-mono-num tabular-nums text-[11px] font-medium px-2 py-0.5 rounded-md bg-stone-50 dark:bg-[#18251F] border border-stone-200/80 dark:border-[#24352C] text-stone-600 dark:text-[#94A39B] whitespace-nowrap shrink-0">
                       {row.txCount} {isKm ? 'ដង' : 'tx'}
                     </span>
                   </div>
 
                   <div>
-                    <p className="font-mono-num text-xl font-bold text-stone-900 dark:text-[#F1F5F3]">
+                    <p className="font-mono-num tabular-nums text-xl max-md:text-base font-semibold tracking-tight text-stone-900 dark:text-[#F1F5F3] truncate">
                       {formatKhr(row.totalKhr)}
                     </p>
-                    <div className="mt-0.5 flex items-center justify-between text-[11px] font-mono-num text-stone-500 dark:text-[#94A39B]">
+                    <div className="mt-1 flex items-center justify-between text-[11px] font-mono-num tabular-nums text-stone-500 dark:text-[#94A39B]">
                       <span>{formatUsdRef(row.totalKhr, usdRate)}</span>
                       <span>{row.sharePct}%</span>
                     </div>
-                    <div className="mt-2 w-full h-1.5 rounded-full bg-stone-200/70 dark:bg-[#1F3028] overflow-hidden">
+                    <div className="mt-2 w-full h-1 rounded-full bg-stone-100 dark:bg-[#1F3028] overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${meta.barColor}`}
                         style={{ width: `${row.totalKhr > 0 ? Math.max(row.sharePct, 4) : 0}%` }}
@@ -925,34 +909,34 @@ export const ReportsView: React.FC = () => {
               );
             })}
           </div>
+        </div>
 
-          {/* Physical Cash Drawer Check Bar */}
-          <div className="px-4 py-3 rounded-xl bg-stone-50 dark:bg-[#0F1814] border border-stone-200/80 dark:border-[#24352C] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
-            <span className="font-sans font-medium text-stone-600 dark:text-[#94A39B]">
-              {isKm
-                ? 'ផ្ទៀងផ្ទាត់ថតសាច់ប្រាក់ (លក់ជាសាច់ប្រាក់ − ចំណាយជាសាច់ប្រាក់)៖'
-                : 'Cash Drawer Check (Cash Sales − Cash Paid Out):'}
+        {/* Compact Cash Drawer Check Footer Line */}
+        <div className="px-5 py-3 max-md:px-3.5 border-t border-stone-200/80 dark:border-[#24352C] bg-stone-50/40 dark:bg-[#0F1814]/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num tabular-nums">
+          <span className="font-sans font-medium text-stone-500 dark:text-[#94A39B]">
+            {isKm
+              ? 'ផ្ទៀងផ្ទាត់ថតសាច់ប្រាក់ (លក់ជាសាច់ប្រាក់ − ចំណាយជាសាច់ប្រាក់)៖'
+              : 'Cash Drawer Check (Cash Sales − Cash Paid Out):'}
+          </span>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="text-[#0F5C43] dark:text-[#34D399]">
+              +{formatKhr(paymentReconciliation.cashInKhr)}
             </span>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-emerald-700 dark:text-[#34D399]">
-                +{formatKhr(paymentReconciliation.cashInKhr)}
-              </span>
-              <span className="text-stone-400">−</span>
-              <span className="text-stone-700 dark:text-[#D5DFDA]">
-                {formatKhr(paymentReconciliation.cashOutKhr)}
-              </span>
-              <span className="text-stone-400">=</span>
-              <strong
-                className={
-                  paymentReconciliation.cashNetDrawerKhr >= 0
-                    ? 'text-stone-900 dark:text-[#F1F5F3]'
-                    : 'text-amber-700 dark:text-amber-300'
-                }
-              >
-                {formatKhr(paymentReconciliation.cashNetDrawerKhr)} (
-                {formatUsdRef(paymentReconciliation.cashNetDrawerKhr, usdRate)})
-              </strong>
-            </div>
+            <span className="text-stone-400">−</span>
+            <span className="text-stone-600 dark:text-[#D5DFDA]">
+              {formatKhr(paymentReconciliation.cashOutKhr)}
+            </span>
+            <span className="text-stone-400">=</span>
+            <strong
+              className={
+                paymentReconciliation.cashNetDrawerKhr >= 0
+                  ? 'font-semibold text-stone-900 dark:text-[#F1F5F3]'
+                  : 'font-semibold text-amber-700 dark:text-amber-300'
+              }
+            >
+              {formatKhr(paymentReconciliation.cashNetDrawerKhr)} (
+              {formatUsdRef(paymentReconciliation.cashNetDrawerKhr, usdRate)})
+            </strong>
           </div>
         </div>
       </section>

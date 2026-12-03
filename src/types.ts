@@ -11,7 +11,7 @@ export type AppTab =
   | 'reports'
   | 'settings';
 
-export type PaymentMethod = 'cash' | 'khqr' | 'aba' | 'wing';
+export type PaymentMethod = 'cash' | 'khqr' | 'aba' | 'acleda';
 
 export type IngredientUnit = 'g' | 'kg' | 'ml' | 'L' | 'pcs';
 
