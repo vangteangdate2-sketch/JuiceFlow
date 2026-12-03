@@ -455,18 +455,20 @@ export const ReportsView: React.FC = () => {
   };
 
   const getPaymentMeta = (pm: PaymentMethod) => {
-    const monochromeIcon =
-      'bg-stone-100/80 text-stone-600 border-stone-200/80 dark:bg-[#18251F] dark:text-[#94A39B] dark:border-[#24352C]';
-    const digitalBar = 'bg-stone-500/75 dark:bg-[#34D399]/65';
-
     if (pm === 'cash') {
       return {
         label: isKm ? 'សាច់ប្រាក់' : 'Cash',
         sub: isKm ? 'ថតដាក់ប្រាក់ផ្ទាល់' : 'Physical cash drawer',
         icon: Banknote,
         accent:
-          'bg-emerald-50/80 text-[#0F5C43] border-emerald-200/70 dark:bg-[#064E3B]/55 dark:text-[#6EE7B7] dark:border-[#10B981]/30',
-        barColor: 'bg-[#0F5C43] dark:bg-[#10B981]',
+          'bg-gradient-to-br from-emerald-50 to-teal-100/80 text-emerald-700 border-emerald-200/90 shadow-xs shadow-emerald-500/10 dark:from-emerald-500/20 dark:to-teal-500/10 dark:text-emerald-300 dark:border-emerald-500/35',
+        barColor: 'bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300',
+        shareText: 'text-emerald-700 dark:text-emerald-300',
+        activeBadge:
+          'bg-emerald-50/90 border-emerald-200/80 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300',
+        cardHover:
+          'hover:border-emerald-300/90 hover:bg-emerald-50/25 dark:hover:border-emerald-500/45 dark:hover:bg-emerald-500/[0.04]',
+        topGlow: 'from-emerald-500/80 to-teal-400/80',
       };
     }
     if (pm === 'khqr') {
@@ -474,8 +476,15 @@ export const ReportsView: React.FC = () => {
         label: 'KHQR',
         sub: isKm ? 'ស្កេនកូដបាគង KHQR' : 'Bakong QR transfer',
         icon: QrCode,
-        accent: monochromeIcon,
-        barColor: digitalBar,
+        accent:
+          'bg-gradient-to-br from-rose-50 to-red-100/85 text-rose-600 border-rose-200/90 shadow-xs shadow-rose-500/10 dark:from-rose-500/20 dark:to-red-500/10 dark:text-rose-300 dark:border-rose-500/35',
+        barColor: 'bg-gradient-to-r from-rose-600 to-red-500 dark:from-rose-400 dark:to-red-400',
+        shareText: 'text-rose-600 dark:text-rose-300',
+        activeBadge:
+          'bg-rose-50/90 border-rose-200/80 text-rose-700 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300',
+        cardHover:
+          'hover:border-rose-300/90 hover:bg-rose-50/25 dark:hover:border-rose-500/45 dark:hover:bg-rose-500/[0.04]',
+        topGlow: 'from-rose-500/80 to-red-400/80',
       };
     }
     if (pm === 'aba') {
@@ -483,16 +492,30 @@ export const ReportsView: React.FC = () => {
         label: 'ABA Pay',
         sub: isKm ? 'ផ្ទេរប្រាក់ ABA' : 'ABA digital transfer',
         icon: Building2,
-        accent: monochromeIcon,
-        barColor: digitalBar,
+        accent:
+          'bg-gradient-to-br from-sky-50 to-cyan-100/85 text-sky-700 border-sky-200/90 shadow-xs shadow-sky-500/10 dark:from-sky-500/20 dark:to-cyan-500/10 dark:text-sky-300 dark:border-sky-500/35',
+        barColor: 'bg-gradient-to-r from-sky-600 to-cyan-500 dark:from-sky-400 dark:to-cyan-300',
+        shareText: 'text-sky-700 dark:text-sky-300',
+        activeBadge:
+          'bg-sky-50/90 border-sky-200/80 text-sky-700 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-300',
+        cardHover:
+          'hover:border-sky-300/90 hover:bg-sky-50/25 dark:hover:border-sky-500/45 dark:hover:bg-sky-500/[0.04]',
+        topGlow: 'from-sky-500/80 to-cyan-400/80',
       };
     }
     return {
       label: isKm ? 'អេស៊ីលីដា' : 'ACLEDA',
       sub: isKm ? 'ផ្ទេរប្រាក់តាមធនាគារ អេស៊ីលីដា' : 'ACLEDA bank transfer',
       icon: Landmark,
-      accent: monochromeIcon,
-      barColor: digitalBar,
+      accent:
+        'bg-gradient-to-br from-amber-50 to-yellow-100/85 text-amber-700 border-amber-200/90 shadow-xs shadow-amber-500/10 dark:from-amber-500/20 dark:to-yellow-500/10 dark:text-amber-300 dark:border-amber-500/35',
+      barColor: 'bg-gradient-to-r from-amber-500 to-yellow-500 dark:from-amber-400 dark:to-yellow-300',
+      shareText: 'text-amber-700 dark:text-amber-300',
+      activeBadge:
+        'bg-amber-50/90 border-amber-200/80 text-amber-700 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300',
+      cardHover:
+        'hover:border-amber-300/90 hover:bg-amber-50/25 dark:hover:border-amber-500/45 dark:hover:bg-amber-500/[0.04]',
+      topGlow: 'from-amber-500/80 to-yellow-400/80',
     };
   };
 
@@ -864,15 +887,22 @@ export const ReportsView: React.FC = () => {
             {paymentReconciliation.rows.map((row) => {
               const meta = getPaymentMeta(row.method);
               const Icon = meta.icon;
+              const isActive = row.totalKhr > 0 || row.txCount > 0;
               return (
                 <div
                   key={row.method}
-                  className="p-4 max-md:p-3 rounded-xl border border-stone-200/80 dark:border-[#24352C] bg-white dark:bg-[#131D18] flex flex-col justify-between gap-3.5 max-md:gap-2.5 min-w-0 transition-colors hover:border-stone-300 dark:hover:border-[#32493D]"
+                  className={`group relative overflow-hidden p-4 max-md:p-3 rounded-xl border border-stone-200/80 dark:border-[#24352C] bg-white dark:bg-[#131D18] flex flex-col justify-between gap-3.5 max-md:gap-2.5 min-w-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${meta.cardHover}`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r transition-opacity duration-300 ${meta.topGlow} ${
+                      isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-75'
+                    }`}
+                  />
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center shrink-0 ${meta.accent}`}
+                        className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${meta.accent}`}
                       >
                         <Icon className="w-4 h-4" />
                       </span>
@@ -885,7 +915,13 @@ export const ReportsView: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono-num tabular-nums text-[11px] font-medium px-2 py-0.5 rounded-md bg-stone-50 dark:bg-[#18251F] border border-stone-200/80 dark:border-[#24352C] text-stone-600 dark:text-[#94A39B] whitespace-nowrap shrink-0">
+                    <span
+                      className={`font-mono-num tabular-nums text-[11px] font-medium px-2 py-0.5 rounded-md border whitespace-nowrap shrink-0 transition-colors ${
+                        isActive
+                          ? meta.activeBadge
+                          : 'bg-stone-50 dark:bg-[#18251F] border-stone-200/80 dark:border-[#24352C] text-stone-500 dark:text-[#94A39B]'
+                      }`}
+                    >
                       {row.txCount} {isKm ? 'ដង' : 'tx'}
                     </span>
                   </div>
@@ -896,11 +932,13 @@ export const ReportsView: React.FC = () => {
                     </p>
                     <div className="mt-1 flex items-center justify-between text-[11px] font-mono-num tabular-nums text-stone-500 dark:text-[#94A39B]">
                       <span>{formatUsdRef(row.totalKhr, usdRate)}</span>
-                      <span>{row.sharePct}%</span>
+                      <span className={isActive ? `font-semibold ${meta.shareText}` : ''}>
+                        {row.sharePct}%
+                      </span>
                     </div>
-                    <div className="mt-2 w-full h-1 rounded-full bg-stone-100 dark:bg-[#1F3028] overflow-hidden">
+                    <div className="mt-2 w-full h-1.5 rounded-full bg-stone-100 dark:bg-[#1F3028] overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${meta.barColor}`}
+                        className={`h-full rounded-full transition-all duration-500 ease-out ${meta.barColor}`}
                         style={{ width: `${row.totalKhr > 0 ? Math.max(row.sharePct, 4) : 0}%` }}
                       />
                     </div>
