@@ -156,12 +156,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
   const chartColors = useMemo(
     () => ({
-      grid: isDark ? '#24352C' : '#E7E5E4',
+      grid: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)',
       tick: isDark ? '#94A39B' : '#78716C',
       revenue: isDark ? '#10B981' : '#0F5C43',
-      tooltipBg: isDark ? '#131D18' : '#FFFFFF',
-      tooltipBorder: isDark ? '#24352C' : '#E7E5E4',
+      lineCursor: isDark ? 'rgba(16, 185, 129, 0.25)' : 'rgba(15, 92, 67, 0.22)',
+      tooltipBg: isDark ? '#0F1814' : '#FFFFFF',
+      tooltipBorder: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(15, 92, 67, 0.16)',
       tooltipText: isDark ? '#F1F5F3' : '#1C1917',
+      tooltipShadow: isDark
+        ? '0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 4px 10px -4px rgba(0, 0, 0, 0.35)'
+        : '0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06)',
     }),
     [isDark]
   );
@@ -968,7 +972,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
 
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <AreaChart
+              data={chartData}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+              style={{ background: 'transparent' }}
+            >
               <defs>
                 <linearGradient id="dashRevenueFill" x1="0" y1="0" x2="0" y2="1">
                   <stop
@@ -982,6 +990,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
               <CartesianGrid
                 strokeDasharray="3 3"
                 stroke={chartColors.grid}
+                fill="transparent"
                 vertical={false}
               />
               <XAxis
@@ -1003,6 +1012,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 }}
               />
               <Tooltip
+                cursor={{ stroke: chartColors.lineCursor, strokeWidth: 1 }}
                 formatter={(value, _name, item) => {
                   const orders = (item?.payload as { orders?: number } | undefined)?.orders ?? 0;
                   return [
@@ -1015,10 +1025,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                   border: `1px solid ${chartColors.tooltipBorder}`,
                   backgroundColor: chartColors.tooltipBg,
                   color: chartColors.tooltipText,
-                  boxShadow: 'none',
+                  boxShadow: chartColors.tooltipShadow,
                   fontSize: '12px',
+                  fontVariantNumeric: 'tabular-nums',
+                  padding: '10px 12px',
                 }}
-                labelStyle={{ color: chartColors.tooltipText, fontWeight: 600 }}
+                labelStyle={{
+                  color: chartColors.tooltipText,
+                  fontWeight: 600,
+                  marginBottom: '4px',
+                }}
+                itemStyle={{
+                  color: chartColors.tooltipText,
+                  fontVariantNumeric: 'tabular-nums',
+                  padding: '2px 0',
+                }}
               />
               <Area
                 type="monotone"

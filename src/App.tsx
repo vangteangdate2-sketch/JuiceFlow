@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   Check,
+  ChevronDown,
   ChevronRight,
   Coffee,
   HelpCircle,
@@ -26,6 +27,7 @@ import { StoreProvider, useStore } from './context/StoreContext';
 import { HintsProvider, useHints } from './context/HintsContext';
 import { UndoToastProvider } from './context/UndoToastContext';
 import { useTheme } from './hooks/useTheme';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { BiometricLockScreen } from './components/BiometricLockScreen';
 import { OfflineBanner, SyncStatusPill } from './components/OfflineBanner';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -94,7 +96,8 @@ interface JuiceFlowShellProps {
 }
 
 const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab }) => {
-  const { settings, setActiveOperator } = useStore();
+  const { settings, setActiveOperator, cloudSynced, syncing } = useStore();
+  const isOnline = useOnlineStatus();
   const { lang, setLang, isKm, t } = useLanguage();
   const { isDark, toggleTheme } = useTheme();
   const { showHints, toggleShowHints, hideHintsOutsideSettings } = useHints();
@@ -103,6 +106,23 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
       ? settings.familyMembers
       : [settings?.activeOperator || 'Family'];
   const activeOperator = settings?.activeOperator || familyMembers[0] || 'Family';
+  const sidebarSyncTitle = !isOnline
+    ? isKm
+      ? 'គ្មានអ៊ីនធឺណិត • រក្សាទុកក្នុងឧបករណ៍'
+      : 'Offline • Saved on Device'
+    : syncing
+      ? isKm
+        ? 'កំពុងធ្វើសមកាលកម្ម...'
+        : 'Syncing...'
+      : cloudSynced
+        ? isKm
+          ? 'បានរក្សាទុក និងធ្វើសមកាលកម្ម'
+          : 'Saved & Synced'
+        : t.common.savedOnDevice;
+  const sidebarSyncDotClass =
+    !isOnline || syncing
+      ? 'bg-amber-500 dark:bg-amber-400'
+      : 'bg-emerald-500 dark:bg-[#34D399]';
 
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -280,10 +300,10 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
             })}
           </nav>
 
-          {/* Operator Switcher, Reassuring Sync Status & Lock Footer */}
+          {/* Compact 1-Row Profile & Sync Status Footer */}
           <div
             className={`border-t border-solid border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#131D18] shrink-0 ${
-              sidebarCollapsed ? 'p-3 flex flex-col items-center gap-2' : 'p-4 space-y-3'
+              sidebarCollapsed ? 'p-3 flex flex-col items-center gap-2' : 'p-3'
             }`}
           >
             {sidebarCollapsed ? (
@@ -291,10 +311,14 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
                 <button
                   type="button"
                   onClick={toggleSidebarCollapsed}
-                  title={`${t.common.activeOperator}: ${activeOperator}`}
-                  className="w-11 h-11 rounded-lg bg-[#E6F2ED] dark:bg-[#064E3B] text-[#0D5C3E] dark:text-[#6EE7B7] text-xs font-bold flex items-center justify-center hover:bg-[#D9ECE4] dark:hover:bg-[#065F46] transition-colors"
+                  title={`${t.common.activeOperator}: ${activeOperator} · ${sidebarSyncTitle}`}
+                  className="relative w-11 h-11 rounded-lg bg-[#E6F2ED] dark:bg-[#064E3B] text-[#0D5C3E] dark:text-[#6EE7B7] text-xs font-bold flex items-center justify-center hover:bg-[#D9ECE4] dark:hover:bg-[#065F46] transition-colors"
                 >
                   {activeOperator.slice(0, 2).toUpperCase()}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-[#131D18] ${sidebarSyncDotClass}`}
+                  />
                 </button>
                 {security.enabled && (
                   <button
@@ -309,43 +333,58 @@ const JuiceFlowShell: React.FC<JuiceFlowShellProps> = ({ activeTab, setActiveTab
                 )}
               </>
             ) : (
-              <>
-                <div>
-                  <label
-                    htmlFor="operator-select"
-                    className="block text-[11px] font-medium text-stone-500 dark:text-[#94A39B] mb-1.5"
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-xl border border-stone-200/90 dark:border-[#24352C] bg-stone-50/60 dark:bg-[#18251F]/80 hover:border-stone-300 dark:hover:border-[#32493D] transition-colors focus-within:ring-2 focus-within:ring-[#0F5C43]/30 dark:focus-within:ring-[#10B981]/35">
+                  <button
+                    type="button"
+                    onClick={goToCloudSync}
+                    title={sidebarSyncTitle}
+                    aria-label={sidebarSyncTitle}
+                    className="relative z-10 inline-flex items-center justify-center w-4 h-4 -ml-1 rounded-full shrink-0 hover:bg-stone-200/70 dark:hover:bg-[#24352C] transition-colors"
                   >
-                    {t.common.activeOperator}
-                  </label>
+                    <span
+                      className={`w-2 h-2 rounded-full ${sidebarSyncDotClass} ${
+                        syncing ? 'animate-pulse' : ''
+                      }`}
+                    />
+                  </button>
+
                   <select
                     id="operator-select"
+                    aria-label={t.common.activeOperator}
                     value={activeOperator}
                     onChange={(e) => setActiveOperator(e.target.value)}
-                    className="w-full h-11 px-3 text-xs font-medium bg-white dark:bg-[#18251F] border border-stone-200 dark:border-[#24352C] rounded-lg text-stone-900 dark:text-[#F1F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5C43] dark:focus-visible:ring-[#10B981]"
+                    className="appearance-none flex-1 min-w-0 bg-transparent pr-5 text-xs font-medium text-stone-900 dark:text-[#F1F5F3] truncate cursor-pointer focus:outline-none"
                   >
                     {familyMembers.map((member) => (
-                      <option key={member} value={member}>
+                      <option
+                        key={member}
+                        value={member}
+                        className="bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3]"
+                      >
                         {member}
                       </option>
                     ))}
                   </select>
+
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 w-3.5 h-3.5 text-stone-400 dark:text-[#94A39B] shrink-0"
+                  />
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <SyncStatusPill compact onClick={goToCloudSync} />
-                  {security.enabled && (
-                    <button
-                      type="button"
-                      onClick={() => setIsLocked(true)}
-                      title={t.common.lockApp}
-                      aria-label={t.common.lockApp}
-                      className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-stone-600 dark:text-[#94A39B] hover:text-[#0F5C43] dark:hover:text-[#10B981] hover:bg-stone-100 dark:hover:bg-[#1F3028] transition-colors shrink-0"
-                    >
-                      <Lock className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </>
+                {security.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => setIsLocked(true)}
+                    title={t.common.lockApp}
+                    aria-label={t.common.lockApp}
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-xl border border-stone-200/80 dark:border-[#24352C] text-stone-500 dark:text-[#94A39B] hover:text-[#0F5C43] dark:hover:text-[#10B981] hover:bg-stone-100 dark:hover:bg-[#1F3028] transition-colors shrink-0"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </aside>

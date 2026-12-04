@@ -83,16 +83,20 @@ export const ReportsView: React.FC = () => {
 
   const chartColors = useMemo(
     () => ({
-      grid: isDark ? '#24352C' : '#E7E5E4',
+      grid: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)',
       tick: isDark ? '#94A39B' : '#78716C',
       yLabel: isDark ? '#D5DFDA' : '#44403C',
       revenue: isDark ? '#10B981' : '#0F5C43',
       grossProfit: isDark ? '#6EE7B7' : '#34A87F',
       cost: isDark ? '#F59E0B' : '#D9822B',
       line: isDark ? '#F1F5F3' : '#1C1917',
-      tooltipBg: isDark ? '#131D18' : '#FFFFFF',
-      tooltipBorder: isDark ? '#24352C' : '#E7E5E4',
+      barCursor: isDark ? 'rgba(16, 185, 129, 0.08)' : 'rgba(15, 92, 67, 0.06)',
+      tooltipBg: isDark ? '#0F1814' : '#FFFFFF',
+      tooltipBorder: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(15, 92, 67, 0.16)',
       tooltipText: isDark ? '#F1F5F3' : '#1C1917',
+      tooltipShadow: isDark
+        ? '0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 4px 10px -4px rgba(0, 0, 0, 0.35)'
+        : '0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06)',
     }),
     [isDark]
   );
@@ -142,11 +146,16 @@ export const ReportsView: React.FC = () => {
   }, [preset, dateRange, isKm]);
 
   const showGroupingToggle = preset !== 'today';
-  const effectiveGrouping: ReportGrouping = showGroupingToggle ? grouping : 'daily';
+  const showYearlyOption = preset === 'custom';
+  const effectiveGrouping: ReportGrouping = !showGroupingToggle
+    ? 'daily'
+    : !showYearlyOption && grouping === 'yearly'
+      ? 'daily'
+      : grouping;
 
   const handlePresetChange = (next: PeriodPreset) => {
     setPreset(next);
-    if (next === 'today' || grouping === 'yearly') {
+    if (next === 'today' || (next !== 'custom' && grouping === 'yearly')) {
       setGrouping('daily');
     }
   };
@@ -239,16 +248,14 @@ export const ReportsView: React.FC = () => {
     report.paymentOrderCountsByMethod,
   ]);
 
-  // Compact 1-line actionable insight note (hidden completely when period has 0 orders & 0 OpEx)
+  // Compact 1-line muted summary caption (hidden completely when orders = 0)
   const compactStatusNote = useMemo(() => {
-    const hasActivity = report.completedOrderCount > 0 || report.operatingExpensesKhr > 0;
-    if (!hasActivity) return null;
+    if (report.completedOrderCount === 0) return null;
 
     const netKhr = formatKhr(report.netProfitKhr);
     const netUsd = formatUsdRef(report.netProfitKhr, usdRate);
 
     if (activeCategoryName) {
-      if (report.completedOrderCount === 0) return null;
       return isKm
         ? `${periodLabel} · ${activeCategoryName}៖ ${report.unitsSoldNet} មុខ (${report.completedOrderCount} វិក្កយបត្រ) · អត្រាចំណេញដុល ${report.grossMarginPct}% · ចំណេញដុល ${formatKhr(report.grossProfitKhr)}`
         : `${periodLabel} · ${activeCategoryName}: ${report.unitsSoldNet} ${
@@ -256,12 +263,6 @@ export const ReportsView: React.FC = () => {
           } across ${report.completedOrderCount} ${
             report.completedOrderCount === 1 ? 'order' : 'orders'
           } · ${report.grossMarginPct}% gross margin · Gross profit ${formatKhr(report.grossProfitKhr)}`;
-    }
-
-    if (report.completedOrderCount === 0 && report.operatingExpensesKhr > 0) {
-      return isKm
-        ? `${periodLabel} · ចំណាយប្រតិបត្តិការ ${formatKhr(report.operatingExpensesKhr)} (${formatUsdRef(report.operatingExpensesKhr, usdRate)}) ដោយមិនទាន់មានការលក់។`
-        : `${periodLabel} · ${formatKhr(report.operatingExpensesKhr)} (${formatUsdRef(report.operatingExpensesKhr, usdRate)}) in operating expenses with no completed sales yet.`;
     }
 
     return isKm
@@ -554,23 +555,26 @@ export const ReportsView: React.FC = () => {
       </div>
 
       {/* ================================================================== */}
-      {/* 1. DECLUTTERED PERIOD & FILTER BAR                                 */}
+      {/* 1. SLIM, CARDLESS PERIOD & CHART SLICING TOOLBAR                   */}
       {/* ================================================================== */}
-      <div className="bg-white dark:bg-[#131D18] border border-stone-200/90 dark:border-[#24352C] rounded-xl p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Primary Date Range Control */}
-          <div className="overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1 max-md:w-full">
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Left Group: Period Date Filter */}
+          <div className="flex items-center gap-2 min-w-0 max-md:w-full overflow-x-auto no-scrollbar pb-0.5">
+            <span className="text-xs font-medium text-stone-500 dark:text-[#94A39B] whitespace-nowrap shrink-0">
+              {t.reports.periodLabel}
+            </span>
             <div
               role="tablist"
               aria-label={isKm ? 'ជ្រើសរើសរយៈពេលរបាយការណ៍' : 'Report period'}
-              className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100/90 dark:bg-[#0F1814] border border-stone-200/70 dark:border-[#24352C] rounded-xl"
+              className="inline-flex flex-nowrap items-center gap-0.5 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-stone-200/80 dark:border-[#24352C] rounded-xl shrink-0"
             >
               {(
                 [
-                  ['today', isKm ? 'ថ្ងៃនេះ' : 'Today'],
-                  ['week', isKm ? 'សប្តាហ៍នេះ' : 'This Week'],
-                  ['month', isKm ? 'ខែនេះ' : 'This Month'],
-                  ['custom', isKm ? 'កំណត់ផ្ទាល់ខ្លួន' : 'Custom Range'],
+                  ['today', t.reports.periodToday],
+                  ['week', t.reports.periodWeek],
+                  ['month', t.reports.periodMonth],
+                  ['custom', t.reports.periodCustom],
                 ] as const
               ).map(([key, label]) => {
                 const active = preset === key;
@@ -581,9 +585,9 @@ export const ReportsView: React.FC = () => {
                     role="tab"
                     aria-selected={active}
                     onClick={() => handlePresetChange(key)}
-                    className={`h-11 px-3.5 inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 ${
+                    className={`h-9 px-3 inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] border border-stone-200/80 dark:border-transparent'
+                        ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] border border-stone-200/80 dark:border-transparent shadow-2xs'
                         : 'text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
                     }`}
                   >
@@ -595,28 +599,33 @@ export const ReportsView: React.FC = () => {
             </div>
           </div>
 
-          {/* Secondary Controls: Multi-day Group By (hidden on Today) + Category Filters */}
-          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar">
+          {/* Right Group: Chart Granularity (hidden on Today; By Year hidden on Week/Month) + Category Filter */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar">
             {showGroupingToggle && (
               <div className="inline-flex items-center gap-2 shrink-0">
                 <span className="text-xs font-medium text-stone-500 dark:text-[#94A39B] whitespace-nowrap shrink-0">
-                  {isKm ? 'បែងចែកតាម៖' : 'Group by:'}
+                  {t.reports.chartLabel}
                 </span>
-                <div className="inline-flex flex-nowrap items-center gap-1 p-1 bg-stone-100/90 dark:bg-[#0F1814] border border-stone-200/70 dark:border-[#24352C] rounded-xl shrink-0">
+                <div
+                  role="group"
+                  aria-label={isKm ? 'កម្រិតបង្ហាញតារាង' : 'Chart bar granularity'}
+                  className="inline-flex flex-nowrap items-center gap-0.5 p-1 bg-stone-100/90 dark:bg-[#131D18] border border-stone-200/80 dark:border-[#24352C] rounded-xl shrink-0"
+                >
                   {(
                     [
-                      ['daily', isKm ? 'ប្រចាំថ្ងៃ' : 'Daily'],
-                      ['monthly', isKm ? 'ប្រចាំខែ' : 'Monthly'],
-                      ['yearly', isKm ? 'ប្រចាំឆ្នាំ' : 'Yearly'],
+                      ['daily', t.reports.chartByDay],
+                      ['monthly', t.reports.chartByMonth],
+                      ...(showYearlyOption ? ([['yearly', t.reports.chartByYear]] as const) : []),
                     ] as const
                   ).map(([grp, lbl]) => (
                     <button
                       key={grp}
                       type="button"
+                      aria-pressed={effectiveGrouping === grp}
                       onClick={() => setGrouping(grp)}
                       className={`h-9 px-3 text-xs font-semibold rounded-lg transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
-                        grouping === grp
-                          ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] border border-stone-200/80 dark:border-transparent'
+                        effectiveGrouping === grp
+                          ? 'bg-white dark:bg-[#10B981] text-stone-900 dark:text-[#042419] border border-stone-200/80 dark:border-transparent shadow-2xs'
                           : 'text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
                       }`}
                     >
@@ -632,10 +641,10 @@ export const ReportsView: React.FC = () => {
               onClick={toggleFilters}
               aria-expanded={filtersOpen}
               aria-controls="reports-category-filters"
-              className={`inline-flex items-center gap-1.5 h-11 px-3.5 text-xs font-semibold rounded-[10px] transition-all active:scale-[0.97] whitespace-nowrap border ${
+              className={`inline-flex items-center gap-1.5 h-11 px-3 text-xs font-semibold rounded-xl transition-all active:scale-[0.97] whitespace-nowrap border shrink-0 ${
                 filtersOpen || activeFilterCount > 0
-                  ? 'bg-stone-100 dark:bg-[#18251F] border-stone-200/70 dark:border-[#24352C] text-stone-900 dark:text-[#F1F5F3] hover:bg-stone-200/70 dark:hover:bg-[#1F3028]'
-                  : 'bg-transparent border-transparent text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3] hover:bg-stone-100 dark:hover:bg-[#1F3028]'
+                  ? 'bg-white dark:bg-[#18251F] border-stone-200/90 dark:border-[#24352C] text-stone-900 dark:text-[#F1F5F3]'
+                  : 'bg-transparent border-transparent text-stone-600 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3] hover:bg-stone-100/80 dark:hover:bg-[#18251F]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#0D5C3E] dark:text-[#10B981] shrink-0" />
@@ -656,7 +665,7 @@ export const ReportsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCategoryFilter('all')}
-                className="inline-flex items-center justify-center h-11 px-3 text-xs font-semibold text-[#0D5C3E] dark:text-[#34D399] hover:underline rounded-lg transition-colors active:scale-[0.97] whitespace-nowrap"
+                className="inline-flex items-center justify-center h-11 px-2.5 text-xs font-semibold text-[#0D5C3E] dark:text-[#34D399] hover:underline rounded-lg transition-colors active:scale-[0.97] whitespace-nowrap shrink-0"
               >
                 {isKm ? 'កំណត់ឡើងវិញ' : 'Reset'}
               </button>
@@ -665,7 +674,7 @@ export const ReportsView: React.FC = () => {
         </div>
 
         {preset === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2.5 text-xs pt-3 border-t border-stone-100 dark:border-[#1F3028] animate-drawer-in">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs pt-1 animate-drawer-in">
             <label
               htmlFor="report-from"
               className="font-medium text-stone-500 dark:text-[#94A39B]"
@@ -677,7 +686,7 @@ export const ReportsView: React.FC = () => {
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="h-11 px-3 font-mono-num tabular-nums bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] border border-stone-200 dark:border-[#24352C] rounded-lg"
+              className="h-10 px-3 font-mono-num tabular-nums bg-white dark:bg-[#131D18] text-stone-900 dark:text-[#F1F5F3] border border-stone-200/90 dark:border-[#24352C] rounded-lg"
             />
             <label htmlFor="report-to" className="font-medium text-stone-500 dark:text-[#94A39B]">
               {t.reports.to}
@@ -687,17 +696,17 @@ export const ReportsView: React.FC = () => {
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="h-11 px-3 font-mono-num tabular-nums bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] border border-stone-200 dark:border-[#24352C] rounded-lg"
+              className="h-10 px-3 font-mono-num tabular-nums bg-white dark:bg-[#131D18] text-stone-900 dark:text-[#F1F5F3] border border-stone-200/90 dark:border-[#24352C] rounded-lg"
             />
           </div>
         )}
 
-        {/* Collapsible Dynamic Category Filter Pills Drawer (matches SalesView) */}
+        {/* Collapsible Dynamic Category Filter Pills Drawer */}
         <div
           id="reports-category-filters"
           className={`grid transition-all duration-200 ease-out motion-reduce:transition-none ${
             filtersOpen
-              ? 'grid-rows-[1fr] opacity-100 pt-3 border-t border-stone-100 dark:border-[#24352C]'
+              ? 'grid-rows-[1fr] opacity-100 pt-1'
               : '!mt-0 grid-rows-[0fr] opacity-0 pointer-events-none'
           }`}
         >
@@ -714,12 +723,12 @@ export const ReportsView: React.FC = () => {
       </div>
 
       {/* ================================================================== */}
-      {/* 2. COMPACT 1-LINE STATUS NOTE (ONLY WHEN ACTIONABLE DATA EXISTS)   */}
+      {/* 2. BORDERLESS 1-LINE SUMMARY CAPTION (HIDDEN WHEN ORDERS = 0)      */}
       {/* ================================================================== */}
       {compactStatusNote && (
         <p
           aria-label={isKm ? 'សង្ខេបហិរញ្ញវត្ថុ' : 'Financial summary'}
-          className="px-1 text-xs text-stone-600 dark:text-[#94A39B] font-mono-num tabular-nums leading-relaxed"
+          className="text-xs text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate"
         >
           {compactStatusNote}
         </p>
@@ -1317,8 +1326,17 @@ export const ReportsView: React.FC = () => {
         ) : (
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+              <ComposedChart
+                data={chartSeries}
+                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                style={{ background: 'transparent' }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={chartColors.grid}
+                  fill="transparent"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="label"
                   tick={{ fontSize: 12, fill: chartColors.tick }}
@@ -1333,17 +1351,28 @@ export const ReportsView: React.FC = () => {
                   tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
                 />
                 <Tooltip
+                  cursor={{ fill: chartColors.barCursor, radius: 6 }}
                   formatter={(val) => formatKhr(Number(val ?? 0))}
                   contentStyle={{
                     borderRadius: '10px',
                     border: `1px solid ${chartColors.tooltipBorder}`,
                     backgroundColor: chartColors.tooltipBg,
                     color: chartColors.tooltipText,
-                    boxShadow: 'none',
+                    boxShadow: chartColors.tooltipShadow,
                     fontSize: '12px',
+                    fontVariantNumeric: 'tabular-nums',
+                    padding: '10px 12px',
                   }}
-                  labelStyle={{ color: chartColors.tooltipText, fontWeight: 600 }}
-                  itemStyle={{ color: chartColors.tooltipText }}
+                  labelStyle={{
+                    color: chartColors.tooltipText,
+                    fontWeight: 600,
+                    marginBottom: '4px',
+                  }}
+                  itemStyle={{
+                    color: chartColors.tooltipText,
+                    fontVariantNumeric: 'tabular-nums',
+                    padding: '2px 0',
+                  }}
                 />
                 <Bar
                   dataKey="netRevenueKhr"
@@ -1438,10 +1467,12 @@ export const ReportsView: React.FC = () => {
                     data={categoryChartSeries}
                     layout="vertical"
                     margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+                    style={{ background: 'transparent' }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
                       stroke={chartColors.grid}
+                      fill="transparent"
                       horizontal={false}
                     />
                     <XAxis
@@ -1460,17 +1491,28 @@ export const ReportsView: React.FC = () => {
                       tickLine={false}
                     />
                     <Tooltip
+                      cursor={{ fill: chartColors.barCursor, radius: 6 }}
                       formatter={(val) => formatKhr(Number(val ?? 0))}
                       contentStyle={{
                         borderRadius: '10px',
                         border: `1px solid ${chartColors.tooltipBorder}`,
                         backgroundColor: chartColors.tooltipBg,
                         color: chartColors.tooltipText,
-                        boxShadow: 'none',
+                        boxShadow: chartColors.tooltipShadow,
                         fontSize: '12px',
+                        fontVariantNumeric: 'tabular-nums',
+                        padding: '10px 12px',
                       }}
-                      labelStyle={{ color: chartColors.tooltipText, fontWeight: 600 }}
-                      itemStyle={{ color: chartColors.tooltipText }}
+                      labelStyle={{
+                        color: chartColors.tooltipText,
+                        fontWeight: 600,
+                        marginBottom: '4px',
+                      }}
+                      itemStyle={{
+                        color: chartColors.tooltipText,
+                        fontVariantNumeric: 'tabular-nums',
+                        padding: '2px 0',
+                      }}
                     />
                     <Bar
                       dataKey="netRevenueKhr"
@@ -1726,8 +1768,14 @@ export const ReportsView: React.FC = () => {
                   data={operatingCategorySeries}
                   layout="vertical"
                   margin={{ top: 4, right: 16, left: 12, bottom: 4 }}
+                  style={{ background: 'transparent' }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} horizontal={false} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={chartColors.grid}
+                    fill="transparent"
+                    horizontal={false}
+                  />
                   <XAxis
                     type="number"
                     tick={{ fontSize: 11, fill: chartColors.tick }}
@@ -1744,17 +1792,28 @@ export const ReportsView: React.FC = () => {
                     tickLine={false}
                   />
                   <Tooltip
+                    cursor={{ fill: chartColors.barCursor, radius: 6 }}
                     formatter={(val) => formatKhr(Number(val ?? 0))}
                     contentStyle={{
                       borderRadius: '10px',
                       border: `1px solid ${chartColors.tooltipBorder}`,
                       backgroundColor: chartColors.tooltipBg,
                       color: chartColors.tooltipText,
-                      boxShadow: 'none',
+                      boxShadow: chartColors.tooltipShadow,
                       fontSize: '12px',
+                      fontVariantNumeric: 'tabular-nums',
+                      padding: '10px 12px',
                     }}
-                    labelStyle={{ color: chartColors.tooltipText, fontWeight: 600 }}
-                    itemStyle={{ color: chartColors.tooltipText }}
+                    labelStyle={{
+                      color: chartColors.tooltipText,
+                      fontWeight: 600,
+                      marginBottom: '4px',
+                    }}
+                    itemStyle={{
+                      color: chartColors.tooltipText,
+                      fontVariantNumeric: 'tabular-nums',
+                      padding: '2px 0',
+                    }}
                   />
                   <Bar
                     dataKey="amount"
