@@ -12,6 +12,7 @@ import {
   CupSoda,
   Globe,
   HardDrive,
+  History,
   ImagePlus,
   Info,
   Layers,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AuditLogAction,
   BarcodeRegistryRecord,
   BarcodeSource,
   ExternalBarcodePrefill,
@@ -60,6 +62,7 @@ import {
   convertUnitQty,
   formatCanonicalProductName,
   formatKhr,
+  formatPhnomPenhTimestamp,
   formatQty,
   formatUsdRef,
   generateId,
@@ -242,6 +245,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   // Wizard step navigation
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const [activeVariantRecipeIdx, setActiveVariantRecipeIdx] = useState(0);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+
+  useEffect(() => {
+    setHistoryExpanded(false);
+  }, [open, activeEditingProduct?.id]);
 
   const { categories: allCategories, addCategory } = useStore();
   const productCategories = useMemo(
@@ -3768,6 +3776,172 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Collapsible Registration & Activity History (Edit mode only — keeps main Products table ultra-minimal) */}
+              {isEditing && activeEditingProduct && (() => {
+                const createdTs = formatPhnomPenhTimestamp(activeEditingProduct.createdAt);
+                const updatedTs = formatPhnomPenhTimestamp(activeEditingProduct.updatedAt);
+                const historyEntries = Array.isArray(activeEditingProduct.history)
+                  ? [...activeEditingProduct.history].reverse()
+                  : [];
+
+                const actionBadgeClass = (action: AuditLogAction): string => {
+                  switch (action) {
+                    case 'created':
+                      return 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-[#34D399] dark:border-emerald-800/50';
+                    case 'restocked':
+                      return 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/50';
+                    case 'price_changed':
+                      return 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/50';
+                    case 'adjusted':
+                      return 'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/50';
+                    default:
+                      return 'bg-stone-100 text-stone-700 border-stone-200/80 dark:bg-[#1A2821] dark:text-[#D5DFDA] dark:border-[#2B3E34]';
+                  }
+                };
+
+                return (
+                  <div className="mt-6 pt-4 border-t border-stone-200/80 dark:border-[#24352C]">
+                    <button
+                      type="button"
+                      onClick={() => setHistoryExpanded((prev) => !prev)}
+                      aria-expanded={historyExpanded}
+                      className="w-full flex items-center justify-between gap-3 py-2 px-3 rounded-xl bg-stone-50/80 dark:bg-[#0F1814] border border-stone-200/70 dark:border-[#24352C] hover:bg-stone-100/80 dark:hover:bg-[#16231C] transition-colors text-left"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <History className="w-4 h-4 text-[#0F5C43] dark:text-[#34D399] shrink-0" />
+                        <span className="text-xs font-semibold text-stone-800 dark:text-[#F1F5F3] truncate">
+                          {t.inventory.activityHistoryTitle}
+                        </span>
+                        {historyEntries.length > 0 && (
+                          <span className="font-mono-num tabular-nums text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-stone-200/70 dark:bg-[#1F3028] text-stone-600 dark:text-[#94A39B] shrink-0">
+                            {historyEntries.length}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="hidden sm:inline font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B]">
+                          {createdTs ? `${createdTs.date} · ${createdTs.time}` : '—'}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-stone-400 dark:text-[#94A39B] transition-transform duration-150 ${
+                            historyExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </div>
+                    </button>
+
+                    {historyExpanded && (
+                      <div className="mt-3 rounded-xl border border-stone-200/70 dark:border-[#24352C] bg-stone-50/40 dark:bg-[#0C1410]/70 p-3.5 space-y-3.5">
+                        {/* Immutable Registration & Last Modified Summary */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-stone-200/70 dark:border-[#1F3028]">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
+                              {t.inventory.registeredLabel}
+                            </p>
+                            {createdTs ? (
+                              <p className="mt-0.5 text-xs text-stone-900 dark:text-[#F1F5F3]">
+                                <span className="font-mono-num tabular-nums font-semibold">
+                                  {createdTs.date} · {createdTs.time}
+                                </span>{' '}
+                                <span className="text-[10px] font-mono-num text-stone-400 dark:text-[#6B7E74]">
+                                  ICT
+                                </span>
+                                {activeEditingProduct.createdBy && (
+                                  <span className="text-stone-500 dark:text-[#94A39B]">
+                                    {' '}
+                                    {t.inventory.byActor} {activeEditingProduct.createdBy}
+                                  </span>
+                                )}
+                              </p>
+                            ) : (
+                              <p className="mt-0.5 text-xs text-stone-400 dark:text-[#6B7E74]">
+                                — · {t.inventory.legacyRecord}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
+                              {t.inventory.lastModifiedLabel}
+                            </p>
+                            {updatedTs ? (
+                              <p className="mt-0.5 text-xs text-stone-900 dark:text-[#F1F5F3]">
+                                <span className="font-mono-num tabular-nums font-semibold">
+                                  {updatedTs.date} · {updatedTs.time}
+                                </span>{' '}
+                                <span className="text-[10px] font-mono-num text-stone-400 dark:text-[#6B7E74]">
+                                  ICT
+                                </span>
+                                {activeEditingProduct.updatedBy && (
+                                  <span className="text-stone-500 dark:text-[#94A39B]">
+                                    {' '}
+                                    {t.inventory.byActor} {activeEditingProduct.updatedBy}
+                                  </span>
+                                )}
+                              </p>
+                            ) : (
+                              <p className="mt-0.5 text-xs text-stone-400 dark:text-[#6B7E74]">—</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Chronological Audit Log */}
+                        {historyEntries.length === 0 ? (
+                          <p className="text-xs text-stone-400 dark:text-[#6B7E74]">
+                            {t.inventory.noHistoryYet}
+                          </p>
+                        ) : (
+                          <ol className="relative space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                            {historyEntries.map((entry) => {
+                              const entryTs = formatPhnomPenhTimestamp(entry.timestamp);
+                              const actionLabel =
+                                t.inventory.auditActions[entry.action] || entry.action;
+                              return (
+                                <li
+                                  key={entry.id}
+                                  className="grid grid-cols-[92px_minmax(0,1fr)] gap-3 items-start text-xs pb-2.5 border-b border-stone-200/50 dark:border-[#1B2B23] last:border-b-0 last:pb-0"
+                                >
+                                  <div className="leading-tight pt-0.5">
+                                    <p className="font-mono-num tabular-nums text-[11px] font-medium text-stone-800 dark:text-[#F1F5F3] whitespace-nowrap">
+                                      {entryTs ? entryTs.date : '—'}
+                                    </p>
+                                    {entryTs && (
+                                      <p className="font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B] mt-0.5 whitespace-nowrap">
+                                        {entryTs.time}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-semibold leading-none ${actionBadgeClass(
+                                          entry.action
+                                        )}`}
+                                      >
+                                        {actionLabel}
+                                      </span>
+                                      <span className="text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
+                                        {t.inventory.byActor} {entry.actorName}
+                                      </span>
+                                    </div>
+                                    {entry.summary && (
+                                      <p className="text-xs text-stone-700 dark:text-[#D5DFDA] break-words leading-snug">
+                                        {entry.summary}
+                                      </p>
+                                    )}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Sticky Modal Footer (h-12 touch-friendly navigation & save) */}

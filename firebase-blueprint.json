@@ -97,6 +97,9 @@
         "recipeVersion": { "type": "number" },
         "variants": { "type": "array", "description": "Bounded list (max 10) of product size/flavor variants." },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "maxLength": 80, "description": "Immutable display name of the member who first registered this product." },
+        "updatedBy": { "type": "string", "maxLength": 80, "description": "Display name of the member who last updated or restocked this product." },
+        "history": { "type": "array", "description": "Append-only chronological audit trail (max 100 entries) recording creation, price changes, restocks, and adjustments." },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -150,6 +153,9 @@
         "unitCostKhr": { "type": "number" },
         "supplier": { "type": "string", "maxLength": 100 },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "maxLength": 80, "description": "Immutable display name of the member who first registered this ingredient." },
+        "updatedBy": { "type": "string", "maxLength": 80, "description": "Display name of the member who last updated or restocked this ingredient." },
+        "history": { "type": "array", "description": "Append-only chronological audit trail (max 100 entries) recording creation, restocks, counts, and adjustments." },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

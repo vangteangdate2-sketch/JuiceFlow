@@ -23,6 +23,7 @@ import {
 import { normalizeName, useStore } from '../context/StoreContext';
 import { useUndoToast } from '../context/UndoToastContext';
 import type {
+  AuditLogEntry,
   BarcodeFormat,
   ExternalBarcodePrefill,
   Ingredient,
@@ -34,7 +35,7 @@ import type {
   Product,
   StockClassification,
 } from '../types';
-import { formatKhr, formatQty, todayIso } from '../utils/format';
+import { formatKhr, formatPhnomPenhTimestamp, formatQty, todayIso } from '../utils/format';
 import { formatStockWithCartons, getProductPackSizes } from '../utils/inventoryEngine';
 import {
   findDuplicateBarcodeConflicts,
@@ -105,6 +106,11 @@ interface UnifiedStockItem {
   recipeCount?: number;
   status: 'out' | 'low' | 'healthy';
   progressPct: number;
+  createdAt?: string;
+  createdBy?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  history?: AuditLogEntry[];
   target: StockItemTarget;
   sourceIngredient?: Ingredient;
   sourceProduct?: Product;
@@ -506,6 +512,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         barcode: ing.barcode || undefined,
         status,
         progressPct: computeStockProgressPct(ing.stockQty, ing.reorderLevel),
+        createdAt: ing.createdAt,
+        createdBy: ing.createdBy,
+        updatedAt: ing.updatedAt,
+        updatedBy: ing.updatedBy,
+        history: ing.history,
         target: toTargetFromIngredient(ing),
         sourceIngredient: ing,
       });
@@ -532,6 +543,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         packSummary: firstPack ? `${firstPack.label}` : undefined,
         status,
         progressPct: computeStockProgressPct(prod.stockQty, prod.reorderLevel),
+        createdAt: prod.createdAt,
+        createdBy: prod.createdBy,
+        updatedAt: prod.updatedAt,
+        updatedBy: prod.updatedBy,
+        history: prod.history,
         target: toTargetFromProduct(prod),
         sourceProduct: prod,
       });
@@ -1965,11 +1981,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {/* Desktop Column Alignment Header */}
                 <div
                   aria-hidden="true"
-                  className="hidden lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(112px,0.8fr)_minmax(0,1.15fr)_196px] items-center gap-3 px-4 sm:px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-[#94A39B] bg-stone-50/75 dark:bg-[#18251F]/80 border-b border-stone-200 dark:border-[#24352C]"
+                  className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(112px,0.75fr)_minmax(0,1.05fr)_minmax(116px,0.7fr)_186px] items-center gap-3 px-4 sm:px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-[#94A39B] bg-stone-50/75 dark:bg-[#18251F]/80 border-b border-stone-200 dark:border-[#24352C]"
                 >
                   <div>{isKm ? 'ទំនិញ' : 'Item'}</div>
                   <div>{isKm ? 'ថ្លៃដើម និងតម្លៃ' : 'Cost & Value'}</div>
                   <div>{isKm ? 'ស្ថានភាពស្តុក' : 'Stock Health'}</div>
+                  <div>{t.inventory.registeredActivityCol}</div>
                   <div className="text-right">{t.common.actions}</div>
                 </div>
 
@@ -2016,6 +2033,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ? `${item.packSummary} (${item.unit})`
                       : item.unit;
 
+                    const createdTs = formatPhnomPenhTimestamp(item.createdAt);
+                    const updatedTs = formatPhnomPenhTimestamp(item.updatedAt);
+                    const primaryTs = updatedTs || createdTs;
+                    const tooltipLines = [
+                      `${t.inventory.registeredLabel}: ${
+                        createdTs
+                          ? `${createdTs.date} · ${createdTs.time} ICT${
+                              item.createdBy ? ` (${t.inventory.byActor} ${item.createdBy})` : ''
+                            }`
+                          : `— · ${t.inventory.legacyRecord}`
+                      }`,
+                      updatedTs
+                        ? `${t.inventory.lastModifiedLabel}: ${updatedTs.date} · ${updatedTs.time} ICT${
+                            item.updatedBy ? ` (${t.inventory.byActor} ${item.updatedBy})` : ''
+                          }`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join('\n');
+
                     return (
                       <div
                         key={rowKey}
@@ -2027,7 +2064,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               : 'hover:bg-stone-50/70 dark:hover:bg-[#18251F]/60'
                         }`}
                       >
-                        {/* Strict 4-Column Row (Locked within 100% Container Width) */}
+                        {/* Clean 5-Column Row (Locked within 100% Container Width) */}
                         <div
                           onClick={(e) => {
                             if ((e.target as HTMLElement).closest('button, select, input, a')) {
@@ -2035,7 +2072,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             }
                             setExpandedRowKey((prev) => (prev === rowKey ? null : rowKey));
                           }}
-                          className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(112px,0.8fr)_minmax(0,1.15fr)_196px] items-center gap-3 px-4 sm:px-5 py-3.5 cursor-pointer"
+                          className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(112px,0.75fr)_minmax(0,1.05fr)_minmax(116px,0.7fr)_186px] items-center gap-3 px-4 sm:px-5 py-3.5 cursor-pointer"
                         >
                           {/* Column 1: Item Identity */}
                           <div className="min-w-0 flex items-center gap-2.5">
@@ -2167,7 +2204,32 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             </div>
                           </div>
 
-                          {/* Column 4: Restock Primary Action + Compact 40x40 MoreVertical Menu Trigger */}
+                          {/* Column 4: Registered / Last Activity (Asia/Phnom_Penh UTC+7) */}
+                          <div
+                            title={tooltipLines}
+                            className="min-w-0 pl-9 lg:pl-0 flex items-center justify-between lg:block gap-2"
+                          >
+                            <span className="lg:hidden text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
+                              {t.inventory.registeredActivityCol}
+                            </span>
+                            {primaryTs ? (
+                              <div className="flex items-baseline gap-1.5 lg:block leading-tight">
+                                <p className="font-mono-num tabular-nums text-xs font-medium text-stone-800 dark:text-[#F1F5F3] whitespace-nowrap">
+                                  {primaryTs.date}
+                                </p>
+                                <p className="font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B] lg:mt-0.5 whitespace-nowrap">
+                                  {primaryTs.time}{' '}
+                                  <span className="text-[10px] opacity-70">ICT</span>
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="font-mono-num tabular-nums text-xs text-stone-400 dark:text-[#6B7E74]">
+                                —
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Column 5: Restock Primary Action + Compact 40x40 MoreVertical Menu Trigger */}
                           <div className="pl-9 lg:pl-0 flex items-center justify-end gap-1.5 shrink-0">
                             <button
                               type="button"
@@ -2257,6 +2319,49 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                 </select>
                               </div>
                             </div>
+
+                            {/* Registration & Last Activity Audit Summary */}
+                            <div className="mt-3 pt-3 border-t border-stone-200/70 dark:border-[#1F3028] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                              <div className="min-w-0">
+                                <span className="text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
+                                  {t.inventory.registeredLabel}:{' '}
+                                </span>
+                                {createdTs ? (
+                                  <span className="font-mono-num tabular-nums text-stone-800 dark:text-[#F1F5F3]">
+                                    {createdTs.date} · {createdTs.time} ICT
+                                    {item.createdBy && (
+                                      <span className="font-sans text-stone-500 dark:text-[#94A39B]">
+                                        {' '}
+                                        {t.inventory.byActor} {item.createdBy}
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-stone-400 dark:text-[#6B7E74]">
+                                    — · {t.inventory.legacyRecord}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="min-w-0">
+                                <span className="text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
+                                  {t.inventory.lastModifiedLabel}:{' '}
+                                </span>
+                                {updatedTs ? (
+                                  <span className="font-mono-num tabular-nums text-stone-800 dark:text-[#F1F5F3]">
+                                    {updatedTs.date} · {updatedTs.time} ICT
+                                    {item.updatedBy && (
+                                      <span className="font-sans text-stone-500 dark:text-[#94A39B]">
+                                        {' '}
+                                        {t.inventory.byActor} {item.updatedBy}
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-stone-400 dark:text-[#6B7E74]">—</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -2309,13 +2414,28 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-[#1F3028] text-sm">
-                  {filteredMovements.map((mov) => (
+                  {filteredMovements.map((mov) => {
+                    const movTs = formatPhnomPenhTimestamp(mov.createdAt);
+                    return (
                     <tr
                       key={mov.id}
                       className="hover:bg-stone-50/60 dark:hover:bg-[#18251F]/70 transition-colors"
                     >
-                      <td className="py-3 px-5 font-mono-num text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
-                        {mov.movementDate}
+                      <td className="py-3 px-5 whitespace-nowrap">
+                        {movTs ? (
+                          <div className="leading-tight">
+                            <p className="font-mono-num tabular-nums text-xs font-medium text-stone-800 dark:text-[#F1F5F3]">
+                              {movTs.date}
+                            </p>
+                            <p className="font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B] mt-0.5">
+                              {movTs.time} <span className="text-[10px] opacity-70">ICT</span>
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="font-mono-num tabular-nums text-xs text-stone-600 dark:text-[#94A39B]">
+                            {mov.movementDate || '—'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <p className="font-medium text-stone-900 dark:text-[#F1F5F3]">
@@ -2348,7 +2468,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         {mov.note || '—'}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}

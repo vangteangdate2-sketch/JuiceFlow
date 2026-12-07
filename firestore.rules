@@ -132,6 +132,10 @@ service cloud.firestore {
         && data.joinedAt is timestamp;
     }
 
+    function isValidAuditHistory(h) {
+      return h is list && h.size() <= 100 && (h.size() == 0 || h[0] is map);
+    }
+
     function isValidProduct(data, workspaceId) {
       return data.keys().hasAll([
           'workspaceId', 'memberUids', 'name', 'nameVi', 'category',
@@ -143,7 +147,7 @@ service cloud.firestore {
           'imageUrl', 'active', 'barcode', 'packagingBarcodes',
           'stockQty', 'reorderLevel', 'unit', 'supplier',
           'recipe', 'recipeVersion', 'variants',
-          'createdBy', 'createdAt', 'updatedAt'
+          'createdBy', 'createdByName', 'updatedBy', 'history', 'createdAt', 'updatedAt'
         ])
         && data.workspaceId == workspaceId
         && isValidMemberUids(data.memberUids)
@@ -173,6 +177,9 @@ service cloud.firestore {
         && (!('recipeVersion' in data) || (data.recipeVersion is number && data.recipeVersion >= 1 && data.recipeVersion <= 10000))
         && (!('variants' in data) || (data.variants is list && data.variants.size() <= 10))
         && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 80))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 80))
+        && (!('history' in data) || isValidAuditHistory(data.history))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -256,7 +263,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'workspaceId', 'memberUids', 'name', 'nameVi', 'categoryId', 'barcode', 'unit',
           'stockQty', 'reorderLevel', 'unitCostKhr', 'supplier',
-          'createdBy', 'createdAt', 'updatedAt'
+          'createdBy', 'createdByName', 'updatedBy', 'history', 'createdAt', 'updatedAt'
         ])
         && data.workspaceId == workspaceId
         && isValidMemberUids(data.memberUids)
@@ -270,6 +277,9 @@ service cloud.firestore {
         && data.unitCostKhr is number && data.unitCostKhr >= 0 && data.unitCostKhr <= 100000000
         && data.supplier is string && data.supplier.size() <= 100
         && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 80))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 80))
+        && (!('history' in data) || isValidAuditHistory(data.history))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -564,7 +574,9 @@ service cloud.firestore {
           && isValidProduct(incoming(), workspaceId)
           && incoming().workspaceId == existing().workspaceId
           && incoming().createdBy == existing().createdBy
+          && (!('createdByName' in existing()) || incoming().createdByName == existing().createdByName)
           && incoming().createdAt == existing().createdAt
+          && (!('history' in existing()) || !('history' in incoming()) || incoming().history.size() >= existing().history.size() || existing().history.size() >= 100)
           && incoming().updatedAt == request.time
           && isWorkspaceMember(workspaceId)
           && (
@@ -573,11 +585,11 @@ service cloud.firestore {
               'priceKhr', 'costPriceKhr', 'markupPercent', 'manualPriceOverride', 'allowSingleUnitSale',
               'imageUrl', 'active', 'barcode', 'packagingBarcodes',
               'stockQty', 'reorderLevel', 'unit', 'supplier',
-              'recipe', 'recipeVersion', 'variants', 'updatedAt'
+              'recipe', 'recipeVersion', 'variants', 'updatedBy', 'history', 'updatedAt'
             ]) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'categoryId', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'costPriceKhr', 'supplier', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'categoryId', 'updatedBy', 'history', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'costPriceKhr', 'supplier', 'updatedBy', 'history', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedBy', 'history', 'updatedAt']) ||
             (
               incoming().memberUids.hasAll(existing().memberUids)
               && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
@@ -674,17 +686,19 @@ service cloud.firestore {
           && isValidIngredient(incoming(), workspaceId)
           && incoming().workspaceId == existing().workspaceId
           && incoming().createdBy == existing().createdBy
+          && (!('createdByName' in existing()) || incoming().createdByName == existing().createdByName)
           && incoming().createdAt == existing().createdAt
+          && (!('history' in existing()) || !('history' in incoming()) || incoming().history.size() >= existing().history.size() || existing().history.size() >= 100)
           && incoming().updatedAt == request.time
           && isWorkspaceMember(workspaceId)
           && (
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameVi', 'categoryId', 'barcode', 'unit', 'stockQty', 'reorderLevel', 'unitCostKhr', 'supplier', 'updatedAt'
+              'name', 'nameVi', 'categoryId', 'barcode', 'unit', 'stockQty', 'reorderLevel', 'unitCostKhr', 'supplier', 'updatedBy', 'history', 'updatedAt'
             ]) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'unitCostKhr', 'supplier', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'unitCostKhr', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'updatedBy', 'history', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'unitCostKhr', 'supplier', 'updatedBy', 'history', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'unitCostKhr', 'updatedBy', 'history', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedBy', 'history', 'updatedAt']) ||
             (
               incoming().memberUids.hasAll(existing().memberUids)
               && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])

@@ -43,6 +43,8 @@ import type { TranslationSet } from '../i18n/translations';
 import type {
   AppFontSize,
   AppLanguage,
+  AuditLogAction,
+  AuditLogEntry,
   BarcodeFormat,
   BarcodePackagingType,
   BarcodeRegistryItemType,
@@ -104,6 +106,7 @@ import {
 
 export { normalizeName };
 import {
+  appendAuditHistory,
   buildAdjustmentPlan,
   buildCheckoutPlan,
   buildOpeningStockPlan,
@@ -111,6 +114,7 @@ import {
   buildPurchasePlan,
   buildStockCountPlan,
   buildVoidPlan,
+  normalizeAuditHistory,
   normalizeIngredient,
   normalizePaymentMethod,
   normalizeProduct,
@@ -389,6 +393,76 @@ function tsToIso(value: unknown): string {
     }
   }
   return new Date().toISOString();
+}
+
+/**
+ * Parses an optional Firestore Timestamp or ISO string without backfilling fake timestamps
+ * on legacy documents that lack createdAt / updatedAt.
+ */
+function tsToIsoOptional(value: unknown): string | undefined {
+  if (!value) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  if (typeof value === 'object' && value !== null && 'toDate' in value) {
+    try {
+      return (value as Timestamp).toDate().toISOString();
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function hydrateProductFromFirestore(id: string, d: DocumentData): Product {
+  const history = normalizeAuditHistory(d.history);
+  const createdByName =
+    typeof d.createdByName === 'string' && d.createdByName.trim().length > 0
+      ? sanitizeString(d.createdByName, 80)
+      : history.find((e) => e.action === 'created')?.actorName || undefined;
+  const updatedByName =
+    typeof d.updatedBy === 'string' && d.updatedBy.trim().length > 0
+      ? sanitizeString(d.updatedBy, 80)
+      : history.length > 0
+        ? history[history.length - 1].actorName
+        : createdByName;
+  return normalizeProduct({
+    id,
+    ...d,
+    createdAt: tsToIsoOptional(d.createdAt),
+    createdBy: createdByName,
+    updatedAt: tsToIsoOptional(d.updatedAt),
+    updatedBy: updatedByName,
+    ...(history.length > 0 ? { history } : {}),
+  } as Partial<Product> & { id: string });
+}
+
+function hydrateIngredientFromFirestore(id: string, d: DocumentData): Ingredient {
+  const history = normalizeAuditHistory(d.history);
+  const createdByName =
+    typeof d.createdByName === 'string' && d.createdByName.trim().length > 0
+      ? sanitizeString(d.createdByName, 80)
+      : history.find((e) => e.action === 'created')?.actorName || undefined;
+  const updatedByName =
+    typeof d.updatedBy === 'string' && d.updatedBy.trim().length > 0
+      ? sanitizeString(d.updatedBy, 80)
+      : history.length > 0
+        ? history[history.length - 1].actorName
+        : createdByName;
+  return normalizeIngredient({
+    id,
+    ...d,
+    createdAt: tsToIsoOptional(d.createdAt),
+    createdBy: createdByName,
+    updatedAt: tsToIsoOptional(d.updatedAt),
+    updatedBy: updatedByName,
+    ...(history.length > 0 ? { history } : {}),
+  } as Partial<Ingredient> & { id: string });
+}
+
+function formatAuditKhrAmount(amount: number): string {
+  return `${Math.round(Number.isFinite(amount) ? amount : 0).toLocaleString('en-US')} ៛`;
 }
 
 function isOfflineNetworkError(err: unknown): boolean {
@@ -865,6 +939,10 @@ function productToFirestoreFields(clean: Product, isUpdate = false) {
         recipeVersion: Math.max(1, Math.round(v.recipeVersion || 1)),
       })
     ),
+    ...(clean.updatedBy ? { updatedBy: sanitizeString(clean.updatedBy, 80) } : {}),
+    ...(Array.isArray(clean.history) && clean.history.length > 0
+      ? { history: normalizeAuditHistory(clean.history) }
+      : {}),
   });
 }
 
@@ -1413,15 +1491,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const unsubProducts = onSnapshot(
       query(collection(db, prodPath), where('memberUids', 'array-contains', user.uid)),
       (snap) => {
-        const list: Product[] = snap.docs.map((docSnap) => {
-          const d = docSnap.data();
-          return normalizeProduct({
-            id: docSnap.id,
-            ...d,
-            createdAt: tsToIso(d.createdAt),
-            updatedAt: tsToIso(d.updatedAt),
-          } as Partial<Product> & { id: string });
-        });
+        const list: Product[] = snap.docs.map((docSnap) =>
+          hydrateProductFromFirestore(docSnap.id, docSnap.data())
+        );
         setProducts(list);
       },
       (err) => handleFirestoreError(err, OperationType.LIST, prodPath)
@@ -1431,15 +1503,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const unsubIngredients = onSnapshot(
       query(collection(db, ingPath), where('memberUids', 'array-contains', user.uid)),
       (snap) => {
-        const list: Ingredient[] = snap.docs.map((docSnap) => {
-          const d = docSnap.data();
-          return normalizeIngredient({
-            id: docSnap.id,
-            ...d,
-            createdAt: tsToIso(d.createdAt),
-            updatedAt: tsToIso(d.updatedAt),
-          } as Partial<Ingredient> & { id: string });
-        });
+        const list: Ingredient[] = snap.docs.map((docSnap) =>
+          hydrateIngredientFromFirestore(docSnap.id, docSnap.data())
+        );
         setIngredients(list);
       },
       (err) => handleFirestoreError(err, OperationType.LIST, ingPath)
@@ -1889,6 +1955,78 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             : sanitizeString(productInput.nameVi, 100)
           : canonicalName;
 
+      const actorName =
+        sanitizeString(cur.settings.activeOperator || user?.displayName || 'Family', 80) || 'Family';
+      const nowIso = new Date().toISOString();
+
+      let nextCreatedAt: string | undefined;
+      let nextCreatedBy: string | undefined;
+      let nextHistory: AuditLogEntry[];
+
+      if (isEdit && existingProd) {
+        // Strictly preserve original registration timestamp & actor (never backfill legacy undefined)
+        nextCreatedAt = existingProd.createdAt;
+        nextCreatedBy = existingProd.createdBy;
+
+        const nextPrice = Math.max(0, Number(productInput.priceKhr ?? 0) || 0);
+        const prevPrice = Math.max(0, Number(existingProd.priceKhr ?? 0) || 0);
+        const nextStock = Number.isFinite(Number(productInput.stockQty))
+          ? Number(productInput.stockQty)
+          : existingProd.stockQty;
+        const prevStock = existingProd.stockQty;
+        const priceChanged = nextPrice !== prevPrice;
+        const stockChanged = productInput.productType === 'PACKAGED' && nextStock !== prevStock;
+
+        let auditAction: AuditLogAction = 'updated';
+        const changeNotes: string[] = [];
+        if (priceChanged) {
+          auditAction = 'price_changed';
+          changeNotes.push(
+            `Price: ${formatAuditKhrAmount(prevPrice)} → ${formatAuditKhrAmount(nextPrice)}`
+          );
+        }
+        if (stockChanged) {
+          if (!priceChanged) auditAction = 'adjusted';
+          changeNotes.push(`Stock: ${prevStock} → ${nextStock} pcs`);
+        }
+        if (recipeChanged) {
+          changeNotes.push('Updated recipe');
+        }
+        if (
+          changeNotes.length === 0 &&
+          (productInput.categoryId || productInput.category) !==
+            (existingProd.categoryId || existingProd.category)
+        ) {
+          changeNotes.push('Updated category');
+        }
+        if (changeNotes.length === 0) {
+          changeNotes.push('Updated product details');
+        }
+
+        nextHistory = appendAuditHistory(existingProd.history, {
+          timestamp: nowIso,
+          action: auditAction,
+          actorName,
+          summary: changeNotes.join(' · '),
+        });
+      } else {
+        nextCreatedAt = nowIso;
+        nextCreatedBy = actorName;
+        const initSummary =
+          productInput.productType === 'PACKAGED'
+            ? `Registered product · Initial stock: ${Math.max(0, Number(productInput.stockQty) || 0)} pcs`
+            : `Registered product · Price: ${formatAuditKhrAmount(Number(productInput.priceKhr) || 0)}`;
+        nextHistory = appendAuditHistory(
+          isEdit ? productInput.history : undefined,
+          {
+            timestamp: nowIso,
+            action: 'created',
+            actorName,
+            summary: initSummary,
+          }
+        );
+      }
+
       const clean = normalizeProduct({
         ...productInput,
         id,
@@ -1896,7 +2034,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         nameVi: canonicalNameVi,
         unit: productInput.productType === 'PACKAGED' ? 'pcs' : productInput.unit,
         recipeVersion: nextRecipeVersion,
-        updatedAt: new Date().toISOString(),
+        createdAt: nextCreatedAt,
+        createdBy: nextCreatedBy,
+        updatedAt: nowIso,
+        updatedBy: actorName,
+        history: nextHistory,
       });
 
       const nextBarcodeRecords = extractProductBarcodeRecords(clean, barcodeSource);
@@ -1929,6 +2071,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               memberUids: uids,
               ...fields,
               createdBy: user.uid,
+              createdByName: actorName,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
@@ -2043,13 +2186,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   doc(db, 'workspaces', cloudWorkspaceId, 'ingredients', regRecord.ingredientId)
                 );
                 if (ingSnap.exists()) {
-                  const d = ingSnap.data();
-                  matchedIngredient = normalizeIngredient({
-                    id: ingSnap.id,
-                    ...d,
-                    createdAt: tsToIso(d.createdAt),
-                    updatedAt: tsToIso(d.updatedAt),
-                  } as Partial<Ingredient> & { id: string });
+                  matchedIngredient = hydrateIngredientFromFirestore(ingSnap.id, ingSnap.data());
                 }
               }
               if (matchedIngredient) {
@@ -2075,13 +2212,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   doc(db, 'workspaces', cloudWorkspaceId, 'products', regRecord.productId)
                 );
                 if (prodSnap.exists()) {
-                  const d = prodSnap.data();
-                  matchedProduct = normalizeProduct({
-                    id: prodSnap.id,
-                    ...d,
-                    createdAt: tsToIso(d.createdAt),
-                    updatedAt: tsToIso(d.updatedAt),
-                  } as Partial<Product> & { id: string });
+                  matchedProduct = hydrateProductFromFirestore(prodSnap.id, prodSnap.data());
                 }
               }
               if (matchedProduct) {
@@ -2487,6 +2618,53 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
 
+      const existingIng = isEdit ? cur.ingredients.find((i) => i.id === id) : undefined;
+      const actorName =
+        sanitizeString(cur.settings.activeOperator || user?.displayName || 'Family', 80) || 'Family';
+      const nowIso = new Date().toISOString();
+      const safeStockQty = clampNumber(input.stockQty, -1000000, 100000000);
+      const safeUnitCostKhr = clampNumber(input.unitCostKhr, 0, 100000000);
+
+      let nextCreatedAt: string | undefined;
+      let nextCreatedBy: string | undefined;
+      let nextHistory: AuditLogEntry[];
+
+      if (isEdit && existingIng) {
+        nextCreatedAt = existingIng.createdAt;
+        nextCreatedBy = existingIng.createdBy;
+        const stockChanged = safeStockQty !== existingIng.stockQty;
+        const costChanged = safeUnitCostKhr !== existingIng.unitCostKhr;
+        const notes: string[] = [];
+        let auditAction: AuditLogAction = 'updated';
+        if (stockChanged) {
+          auditAction = 'adjusted';
+          notes.push(`Stock: ${existingIng.stockQty} → ${safeStockQty} ${input.unit}`);
+        }
+        if (costChanged) {
+          notes.push(
+            `Unit cost: ${formatAuditKhrAmount(existingIng.unitCostKhr)} → ${formatAuditKhrAmount(safeUnitCostKhr)}`
+          );
+        }
+        if (notes.length === 0) {
+          notes.push('Updated ingredient details');
+        }
+        nextHistory = appendAuditHistory(existingIng.history, {
+          timestamp: nowIso,
+          action: auditAction,
+          actorName,
+          summary: notes.join(' · '),
+        });
+      } else {
+        nextCreatedAt = nowIso;
+        nextCreatedBy = actorName;
+        nextHistory = appendAuditHistory(isEdit ? input.history : undefined, {
+          timestamp: nowIso,
+          action: 'created',
+          actorName,
+          summary: `Registered ingredient · Initial stock: ${safeStockQty} ${input.unit}`,
+        });
+      }
+
       const safeCategoryId =
         typeof input.categoryId === 'string' && input.categoryId.trim().length > 0
           ? sanitizeString(input.categoryId, 64)
@@ -2498,11 +2676,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         categoryId: safeCategoryId,
         ...(cleanBarcode ? { barcode: sanitizeString(cleanBarcode, 64) } : {}),
         unit: input.unit,
-        stockQty: clampNumber(input.stockQty, -1000000, 100000000),
+        stockQty: safeStockQty,
         reorderLevel: clampNumber(input.reorderLevel, 0, 100000000),
-        unitCostKhr: clampNumber(input.unitCostKhr, 0, 100000000),
+        unitCostKhr: safeUnitCostKhr,
         supplier: sanitizeString(input.supplier, 100),
-        updatedAt: new Date().toISOString(),
+        ...(nextCreatedAt ? { createdAt: nextCreatedAt } : {}),
+        ...(nextCreatedBy ? { createdBy: nextCreatedBy } : {}),
+        updatedAt: nowIso,
+        updatedBy: actorName,
+        history: nextHistory,
       };
 
       const nextBarcodeRecords = extractIngredientBarcodeRecords(clean);
@@ -2536,6 +2718,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               reorderLevel: clean.reorderLevel,
               unitCostKhr: clean.unitCostKhr,
               supplier: clean.supplier,
+              updatedBy: actorName,
+              history: nextHistory,
               updatedAt: serverTimestamp(),
             });
           } else {
@@ -2554,6 +2738,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 unitCostKhr: clean.unitCostKhr,
                 supplier: clean.supplier,
                 createdBy: user.uid,
+                createdByName: actorName,
+                updatedBy: actorName,
+                history: nextHistory,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               })
@@ -3091,6 +3278,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               stockQty: plan.updatedIngredient.stockQty,
               unitCostKhr: plan.updatedIngredient.unitCostKhr,
               supplier: plan.updatedIngredient.supplier,
+              ...(plan.updatedIngredient.updatedBy ? { updatedBy: plan.updatedIngredient.updatedBy } : {}),
+              ...(plan.updatedIngredient.history ? { history: plan.updatedIngredient.history } : {}),
               updatedAt: serverTimestamp(),
             });
           } else if (plan.updatedProduct) {
@@ -3098,6 +3287,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               stockQty: plan.updatedProduct.stockQty,
               costPriceKhr: plan.updatedProduct.costPriceKhr,
               supplier: plan.updatedProduct.supplier,
+              ...(plan.updatedProduct.updatedBy ? { updatedBy: plan.updatedProduct.updatedBy } : {}),
+              ...(plan.updatedProduct.history ? { history: plan.updatedProduct.history } : {}),
               updatedAt: serverTimestamp(),
             });
           }
@@ -3177,6 +3368,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             batch.update(doc(db, 'workspaces', cloudWorkspaceId, 'ingredients', plan.updatedIngredient.id), {
               stockQty: plan.updatedIngredient.stockQty,
               unitCostKhr: plan.updatedIngredient.unitCostKhr,
+              ...(plan.updatedIngredient.updatedBy ? { updatedBy: plan.updatedIngredient.updatedBy } : {}),
+              ...(plan.updatedIngredient.history ? { history: plan.updatedIngredient.history } : {}),
               updatedAt: serverTimestamp(),
             });
           } else if (plan.updatedProduct) {
@@ -3184,6 +3377,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               stockQty: plan.updatedProduct.stockQty,
               costPriceKhr: plan.updatedProduct.costPriceKhr,
               supplier: plan.updatedProduct.supplier,
+              ...(plan.updatedProduct.updatedBy ? { updatedBy: plan.updatedProduct.updatedBy } : {}),
+              ...(plan.updatedProduct.history ? { history: plan.updatedProduct.history } : {}),
               updatedAt: serverTimestamp(),
             });
           }
@@ -3240,11 +3435,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (plan.updatedIngredient) {
             batch.update(doc(db, 'workspaces', cloudWorkspaceId, 'ingredients', plan.updatedIngredient.id), {
               stockQty: plan.updatedIngredient.stockQty,
+              ...(plan.updatedIngredient.updatedBy ? { updatedBy: plan.updatedIngredient.updatedBy } : {}),
+              ...(plan.updatedIngredient.history ? { history: plan.updatedIngredient.history } : {}),
               updatedAt: serverTimestamp(),
             });
           } else if (plan.updatedProduct) {
             batch.update(doc(db, 'workspaces', cloudWorkspaceId, 'products', plan.updatedProduct.id), {
               stockQty: plan.updatedProduct.stockQty,
+              ...(plan.updatedProduct.updatedBy ? { updatedBy: plan.updatedProduct.updatedBy } : {}),
+              ...(plan.updatedProduct.history ? { history: plan.updatedProduct.history } : {}),
               updatedAt: serverTimestamp(),
             });
           }
@@ -3303,11 +3502,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (plan.updatedIngredient) {
             batch.update(doc(db, 'workspaces', cloudWorkspaceId, 'ingredients', plan.updatedIngredient.id), {
               stockQty: plan.updatedIngredient.stockQty,
+              ...(plan.updatedIngredient.updatedBy ? { updatedBy: plan.updatedIngredient.updatedBy } : {}),
+              ...(plan.updatedIngredient.history ? { history: plan.updatedIngredient.history } : {}),
               updatedAt: serverTimestamp(),
             });
           } else if (plan.updatedProduct) {
             batch.update(doc(db, 'workspaces', cloudWorkspaceId, 'products', plan.updatedProduct.id), {
               stockQty: plan.updatedProduct.stockQty,
+              ...(plan.updatedProduct.updatedBy ? { updatedBy: plan.updatedProduct.updatedBy } : {}),
+              ...(plan.updatedProduct.history ? { history: plan.updatedProduct.history } : {}),
               updatedAt: serverTimestamp(),
             });
           }
@@ -4473,15 +4676,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       setProducts(
-        prodSnap.docs.map((docSnap) => {
-          const d = docSnap.data();
-          return normalizeProduct({
-            id: docSnap.id,
-            ...d,
-            createdAt: tsToIso(d.createdAt),
-            updatedAt: tsToIso(d.updatedAt),
-          } as Partial<Product> & { id: string });
-        })
+        prodSnap.docs.map((docSnap) => hydrateProductFromFirestore(docSnap.id, docSnap.data()))
       );
 
       const mergedReg = new Map<string, BarcodeRegistryRecord>();
@@ -4508,15 +4703,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setBarcodeRegistry(Array.from(mergedReg.values()));
 
       setIngredients(
-        ingSnap.docs.map((docSnap) => {
-          const d = docSnap.data();
-          return normalizeIngredient({
-            id: docSnap.id,
-            ...d,
-            createdAt: tsToIso(d.createdAt),
-            updatedAt: tsToIso(d.updatedAt),
-          } as Partial<Ingredient> & { id: string });
-        })
+        ingSnap.docs.map((docSnap) => hydrateIngredientFromFirestore(docSnap.id, docSnap.data()))
       );
 
       setSales(

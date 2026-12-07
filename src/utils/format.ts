@@ -66,6 +66,71 @@ export function formatDateTimeInPhnomPenh(isoOrDate: string | Date): string {
   }
 }
 
+export interface PhnomPenhTimestamp {
+  date: string;
+  time: string;
+}
+
+/**
+ * Formats an ISO-8601 timestamp into Cambodia business time (Asia/Phnom_Penh, UTC+7).
+ * Returns null for missing, empty, or invalid timestamps so legacy records render cleanly as "—".
+ * Example output: { date: "07 Dec 2026", time: "15:30" }
+ */
+export function formatPhnomPenhTimestamp(
+  isoString?: string | null
+): PhnomPenhTimestamp | null {
+  if (!isoString || typeof isoString !== 'string' || !isoString.trim()) {
+    return null;
+  }
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) {
+    return null;
+  }
+  try {
+    const dateParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: BUSINESS_TIMEZONE,
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).formatToParts(d);
+    const day = dateParts.find((p) => p.type === 'day')?.value;
+    const month = dateParts.find((p) => p.type === 'month')?.value;
+    const year = dateParts.find((p) => p.type === 'year')?.value;
+
+    const timeParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: BUSINESS_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      hourCycle: 'h23',
+    }).formatToParts(d);
+    const rawHour = timeParts.find((p) => p.type === 'hour')?.value;
+    const minute = timeParts.find((p) => p.type === 'minute')?.value;
+
+    if (day && month && year && rawHour && minute) {
+      const hour = rawHour === '24' ? '00' : rawHour;
+      return {
+        date: `${day} ${month} ${year}`,
+        time: `${hour}:${minute}`,
+      };
+    }
+  } catch {
+    // Fallback to fixed UTC+7 math if Intl timezone data is unavailable
+  }
+
+  const shifted = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  const month = months[shifted.getUTCMonth()] || 'Jan';
+  const year = shifted.getUTCFullYear();
+  const hour = String(shifted.getUTCHours()).padStart(2, '0');
+  const minute = String(shifted.getUTCMinutes()).padStart(2, '0');
+  return {
+    date: `${day} ${month} ${year}`,
+    time: `${hour}:${minute}`,
+  };
+}
+
 export function todayIso(): string {
   return formatDateInPhnomPenh(new Date());
 }

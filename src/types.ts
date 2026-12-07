@@ -151,7 +151,25 @@ export interface Product {
   // Multi-variant definitions (Small / Medium / Large or single Standard variant)
   variants: ProductVariant[];
   createdAt?: string;
+  createdBy?: string;
   updatedAt?: string;
+  updatedBy?: string;
+  history?: AuditLogEntry[];
+}
+
+export type AuditLogAction =
+  | 'created'
+  | 'updated'
+  | 'restocked'
+  | 'adjusted'
+  | 'price_changed';
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string; // ISO-8601 UTC string recorded at exact action time
+  action: AuditLogAction;
+  actorName: string;
+  summary: string;
 }
 
 export interface Ingredient {
@@ -166,7 +184,10 @@ export interface Ingredient {
   unitCostKhr: number;
   supplier: string;
   createdAt?: string;
+  createdBy?: string;
   updatedAt?: string;
+  updatedBy?: string;
+  history?: AuditLogEntry[];
 }
 
 export interface SaleDeductionSnapshot {
@@ -312,6 +333,10 @@ export interface StockMovement {
   note: string;
   recordedBy: string;
   createdAt: string;
+  createdBy?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  history?: AuditLogEntry[];
 }
 
 export interface PurchaseRecord {

@@ -1,4 +1,6 @@
 import type {
+  AuditLogAction,
+  AuditLogEntry,
   CategoryItem,
   Expense,
   Ingredient,
@@ -48,6 +50,67 @@ export function roundQty(val: number): number {
 export function roundKhr(val: number): number {
   if (!Number.isFinite(val)) return 0;
   return Math.round(val);
+}
+
+const VALID_AUDIT_ACTIONS = new Set<AuditLogAction>([
+  'created',
+  'updated',
+  'restocked',
+  'adjusted',
+  'price_changed',
+]);
+
+export const MAX_AUDIT_HISTORY = 100;
+
+export function normalizeAuditHistory(raw: unknown): AuditLogEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const entries: AuditLogEntry[] = [];
+  for (let idx = 0; idx < raw.length; idx++) {
+    const item = raw[idx];
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<AuditLogEntry>;
+    const timestamp =
+      typeof rec.timestamp === 'string' && rec.timestamp.trim().length > 0
+        ? rec.timestamp.trim().slice(0, 64)
+        : '';
+    if (!timestamp) continue;
+    const action: AuditLogAction =
+      rec.action && VALID_AUDIT_ACTIONS.has(rec.action) ? rec.action : 'updated';
+    const actorName = sanitizeString(rec.actorName || 'Family', 80) || 'Family';
+    const summary = sanitizeString(rec.summary || '', 240);
+    const id =
+      typeof rec.id === 'string' && rec.id.trim().length > 0
+        ? rec.id.trim().slice(0, 64)
+        : `aud_${idx}_${timestamp.slice(0, 19)}`;
+    entries.push({ id, timestamp, action, actorName, summary });
+  }
+  if (entries.length <= MAX_AUDIT_HISTORY) return entries;
+  // Preserve earliest registration entry + newest entries up to MAX_AUDIT_HISTORY
+  const first = entries[0];
+  const tail = entries.slice(-(MAX_AUDIT_HISTORY - 1));
+  return first ? [first, ...tail] : entries.slice(-MAX_AUDIT_HISTORY);
+}
+
+export function appendAuditHistory(
+  existing: AuditLogEntry[] | undefined,
+  entry: Omit<AuditLogEntry, 'id'> & { id?: string }
+): AuditLogEntry[] {
+  const prev = normalizeAuditHistory(existing);
+  const nextEntry: AuditLogEntry = {
+    id:
+      entry.id && entry.id.trim().length > 0
+        ? entry.id.trim().slice(0, 64)
+        : generateId('aud'),
+    timestamp: entry.timestamp || new Date().toISOString(),
+    action: VALID_AUDIT_ACTIONS.has(entry.action) ? entry.action : 'updated',
+    actorName: sanitizeString(entry.actorName || 'Family', 80) || 'Family',
+    summary: sanitizeString(entry.summary || '', 240),
+  };
+  const combined = [...prev, nextEntry];
+  if (combined.length <= MAX_AUDIT_HISTORY) return combined;
+  const first = combined[0];
+  const tail = combined.slice(-(MAX_AUDIT_HISTORY - 1));
+  return first ? [first, ...tail] : combined.slice(-MAX_AUDIT_HISTORY);
 }
 
 // ---------------------------------------------------------------------------
@@ -100,8 +163,21 @@ export function normalizeIngredient(raw: Partial<Ingredient> & { id: string }): 
       ? Math.max(0, Number(raw.unitCostKhr))
       : 0,
     supplier: String(raw.supplier || ''),
-    ...(raw.createdAt ? { createdAt: String(raw.createdAt) } : {}),
-    ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
+    ...(typeof raw.createdAt === 'string' && raw.createdAt.trim()
+      ? { createdAt: raw.createdAt.trim() }
+      : {}),
+    ...(typeof raw.createdBy === 'string' && raw.createdBy.trim()
+      ? { createdBy: sanitizeString(raw.createdBy, 80) }
+      : {}),
+    ...(typeof raw.updatedAt === 'string' && raw.updatedAt.trim()
+      ? { updatedAt: raw.updatedAt.trim() }
+      : {}),
+    ...(typeof raw.updatedBy === 'string' && raw.updatedBy.trim()
+      ? { updatedBy: sanitizeString(raw.updatedBy, 80) }
+      : {}),
+    ...(Array.isArray(raw.history) && raw.history.length > 0
+      ? { history: normalizeAuditHistory(raw.history) }
+      : {}),
   };
 }
 
@@ -290,8 +366,21 @@ export function normalizeProduct(raw: Partial<Product> & { id: string }): Produc
     recipe: baseRecipe,
     recipeVersion: Math.max(1, Number(raw.recipeVersion ?? 1) || 1),
     variants,
-    ...(raw.createdAt ? { createdAt: String(raw.createdAt) } : {}),
-    ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
+    ...(typeof raw.createdAt === 'string' && raw.createdAt.trim()
+      ? { createdAt: raw.createdAt.trim() }
+      : {}),
+    ...(typeof raw.createdBy === 'string' && raw.createdBy.trim()
+      ? { createdBy: sanitizeString(raw.createdBy, 80) }
+      : {}),
+    ...(typeof raw.updatedAt === 'string' && raw.updatedAt.trim()
+      ? { updatedAt: raw.updatedAt.trim() }
+      : {}),
+    ...(typeof raw.updatedBy === 'string' && raw.updatedBy.trim()
+      ? { updatedBy: sanitizeString(raw.updatedBy, 80) }
+      : {}),
+    ...(Array.isArray(raw.history) && raw.history.length > 0
+      ? { history: normalizeAuditHistory(raw.history) }
+      : {}),
   };
 }
 
@@ -1585,12 +1674,23 @@ export function buildPurchasePlan(params: {
           : (oldQty * oldCost + totalCostKhr) / (oldQty + effectiveQty);
 
     const supplier = sanitizeString(params.supplier || ing.supplier || 'Market Supplier', 100);
+    const ingRestockSummary =
+      params.packCount && params.unitsPerPack && params.unitsPerPack > 1
+        ? `Restocked +${effectiveQty} ${ing.unit} (${params.packCount} packs)`
+        : `Restocked +${effectiveQty} ${ing.unit}${supplier ? ` · ${supplier}` : ''}`;
     const updatedIngredient: Ingredient = {
       ...ing,
       stockQty: roundQty(ing.stockQty + effectiveQty),
       unitCostKhr: Math.round(weightedCost * 100) / 100,
       supplier,
       updatedAt: createdAt,
+      updatedBy: recordedBy,
+      history: appendAuditHistory(ing.history, {
+        timestamp: createdAt,
+        action: 'restocked',
+        actorName: recordedBy,
+        summary: ingRestockSummary,
+      }),
     };
 
     const purchase: PurchaseRecord = {
@@ -1649,12 +1749,23 @@ export function buildPurchasePlan(params: {
         : roundKhr((oldQty * oldCost + totalCostKhr) / (oldQty + effectiveQty));
 
   const supplier = sanitizeString(params.supplier || prod.supplier || 'Wholesale Supplier', 100);
+  const prodRestockSummary =
+    params.packCount && params.unitsPerPack && params.unitsPerPack > 1
+      ? `Restocked +${effectiveQty} ${prod.unit} (${params.packCount} ${params.packCount === 1 ? 'ctn' : 'ctns'})`
+      : `Restocked +${effectiveQty} ${prod.unit}${supplier ? ` · ${supplier}` : ''}`;
   const updatedProduct: Product = {
     ...prod,
     stockQty: roundQty(prod.stockQty + effectiveQty),
     costPriceKhr: weightedCost,
     supplier,
     updatedAt: createdAt,
+    updatedBy: recordedBy,
+    history: appendAuditHistory(prod.history, {
+      timestamp: createdAt,
+      action: 'restocked',
+      actorName: recordedBy,
+      summary: prodRestockSummary,
+    }),
   };
 
   const packDesc =
@@ -1745,6 +1856,13 @@ export function buildOpeningStockPlan(params: {
       stockQty: roundQty(ing.stockQty + qty),
       unitCostKhr: unitCostKhr > 0 ? unitCostKhr : ing.unitCostKhr,
       updatedAt: createdAt,
+      updatedBy: recordedBy,
+      history: appendAuditHistory(ing.history, {
+        timestamp: createdAt,
+        action: 'restocked',
+        actorName: recordedBy,
+        summary: `Opening stock +${qty} ${ing.unit}`,
+      }),
     };
 
     const movement: StockMovement = {
@@ -1776,6 +1894,13 @@ export function buildOpeningStockPlan(params: {
     stockQty: roundQty(prod.stockQty + qty),
     costPriceKhr: unitCostKhr > 0 ? roundKhr(unitCostKhr) : prod.costPriceKhr,
     updatedAt: createdAt,
+    updatedBy: recordedBy,
+    history: appendAuditHistory(prod.history, {
+      timestamp: createdAt,
+      action: 'restocked',
+      actorName: recordedBy,
+      summary: `Opening stock +${qty} ${prod.unit}`,
+    }),
   };
 
   const movement: StockMovement = {
@@ -1824,7 +1949,18 @@ export function buildStockCountPlan(params: {
     const ing = params.ingredients.find((i) => i.id === params.itemId);
     if (!ing) return { ok: false, error: 'Ingredient not found.' };
     const variance = roundQty(countedQty - ing.stockQty);
-    const updatedIngredient: Ingredient = { ...ing, stockQty: countedQty, updatedAt: createdAt };
+    const updatedIngredient: Ingredient = {
+      ...ing,
+      stockQty: countedQty,
+      updatedAt: createdAt,
+      updatedBy: recordedBy,
+      history: appendAuditHistory(ing.history, {
+        timestamp: createdAt,
+        action: 'adjusted',
+        actorName: recordedBy,
+        summary: `Stock count: ${ing.stockQty} → ${countedQty} ${ing.unit} (${variance >= 0 ? '+' : ''}${variance})`,
+      }),
+    };
     const movement: StockMovement = {
       id: generateId('mov'),
       itemId: ing.id,
@@ -1852,7 +1988,18 @@ export function buildStockCountPlan(params: {
   const prod = params.products.find((p) => p.id === params.itemId);
   if (!prod) return { ok: false, error: 'Product not found.' };
   const variance = roundQty(countedQty - prod.stockQty);
-  const updatedProduct: Product = { ...prod, stockQty: countedQty, updatedAt: createdAt };
+  const updatedProduct: Product = {
+    ...prod,
+    stockQty: countedQty,
+    updatedAt: createdAt,
+    updatedBy: recordedBy,
+    history: appendAuditHistory(prod.history, {
+      timestamp: createdAt,
+      action: 'adjusted',
+      actorName: recordedBy,
+      summary: `Stock count: ${prod.stockQty} → ${countedQty} ${prod.unit} (${variance >= 0 ? '+' : ''}${variance})`,
+    }),
+  };
   const movement: StockMovement = {
     id: generateId('mov'),
     itemId: prod.id,
@@ -1913,7 +2060,24 @@ export function buildAdjustmentPlan(params: {
         error: `Cannot reduce ${ing.name} below 0 (available: ${ing.stockQty} ${ing.unit}).`,
       };
     }
-    const updatedIngredient: Ingredient = { ...ing, stockQty: nextQty, updatedAt: createdAt };
+    const reasonSuffix =
+      params.movementType !== 'adjustment'
+        ? ` (${params.movementType})`
+        : params.note
+          ? ` · ${sanitizeString(params.note, 80)}`
+          : '';
+    const updatedIngredient: Ingredient = {
+      ...ing,
+      stockQty: nextQty,
+      updatedAt: createdAt,
+      updatedBy: recordedBy,
+      history: appendAuditHistory(ing.history, {
+        timestamp: createdAt,
+        action: 'adjusted',
+        actorName: recordedBy,
+        summary: `Adjusted ${deltaQty > 0 ? '+' : ''}${deltaQty} ${ing.unit}${reasonSuffix}`,
+      }),
+    };
     const movement: StockMovement = {
       id: generateId('mov'),
       itemId: ing.id,
@@ -1944,7 +2108,24 @@ export function buildAdjustmentPlan(params: {
       error: `Cannot reduce ${prod.name} below 0 (available: ${prod.stockQty} ${prod.unit}).`,
     };
   }
-  const updatedProduct: Product = { ...prod, stockQty: nextQty, updatedAt: createdAt };
+  const prodReasonSuffix =
+    params.movementType !== 'adjustment'
+      ? ` (${params.movementType})`
+      : params.note
+        ? ` · ${sanitizeString(params.note, 80)}`
+        : '';
+  const updatedProduct: Product = {
+    ...prod,
+    stockQty: nextQty,
+    updatedAt: createdAt,
+    updatedBy: recordedBy,
+    history: appendAuditHistory(prod.history, {
+      timestamp: createdAt,
+      action: 'adjusted',
+      actorName: recordedBy,
+      summary: `Adjusted ${deltaQty > 0 ? '+' : ''}${deltaQty} ${prod.unit}${prodReasonSuffix}`,
+    }),
+  };
   const movement: StockMovement = {
     id: generateId('mov'),
     itemId: prod.id,
