@@ -35,7 +35,13 @@ import type {
   Product,
   StockClassification,
 } from '../types';
-import { formatKhr, formatPhnomPenhTimestamp, formatQty, todayIso } from '../utils/format';
+import {
+  formatKhr,
+  formatPhnomPenhTimestamp,
+  formatQty,
+  getLatestActivityMeta,
+  todayIso,
+} from '../utils/format';
 import { formatStockWithCartons, getProductPackSizes } from '../utils/inventoryEngine';
 import {
   findDuplicateBarcodeConflicts,
@@ -1978,15 +1984,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             ) : (
               <div className="w-full">
-                {/* Desktop Column Alignment Header */}
+                {/* Desktop Column Alignment Header — Far-Left Date aligned with Expenses & Products */}
                 <div
                   aria-hidden="true"
-                  className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(112px,0.75fr)_minmax(0,1.05fr)_minmax(116px,0.7fr)_186px] items-center gap-3 px-4 sm:px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-[#94A39B] bg-stone-50/75 dark:bg-[#18251F]/80 border-b border-stone-200 dark:border-[#24352C]"
+                  className="hidden lg:grid lg:grid-cols-[115px_minmax(0,1.4fr)_minmax(124px,0.8fr)_minmax(0,1.1fr)_184px] items-center gap-5 px-6 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-[#94A39B] bg-stone-50/75 dark:bg-[#18251F]/80 border-b border-stone-200 dark:border-[#24352C]"
                 >
+                  <div>{t.common.date}</div>
                   <div>{isKm ? 'ទំនិញ' : 'Item'}</div>
                   <div>{isKm ? 'ថ្លៃដើម និងតម្លៃ' : 'Cost & Value'}</div>
                   <div>{isKm ? 'ស្ថានភាពស្តុក' : 'Stock Health'}</div>
-                  <div>{t.inventory.registeredActivityCol}</div>
                   <div className="text-right">{t.common.actions}</div>
                 </div>
 
@@ -2035,7 +2041,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
                     const createdTs = formatPhnomPenhTimestamp(item.createdAt);
                     const updatedTs = formatPhnomPenhTimestamp(item.updatedAt);
-                    const primaryTs = updatedTs || createdTs;
+                    const activityMeta = getLatestActivityMeta(item);
                     const tooltipLines = [
                       `${t.inventory.registeredLabel}: ${
                         createdTs
@@ -2064,7 +2070,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               : 'hover:bg-stone-50/70 dark:hover:bg-[#18251F]/60'
                         }`}
                       >
-                        {/* Clean 5-Column Row (Locked within 100% Container Width) */}
+                        {/* Clean 5-Column Row with Far-Left Date Column (115px) */}
                         <div
                           onClick={(e) => {
                             if ((e.target as HTMLElement).closest('button, select, input, a')) {
@@ -2072,9 +2078,43 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             }
                             setExpandedRowKey((prev) => (prev === rowKey ? null : rowKey));
                           }}
-                          className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(112px,0.75fr)_minmax(0,1.05fr)_minmax(116px,0.7fr)_186px] items-center gap-3 px-4 sm:px-5 py-3.5 cursor-pointer"
+                          className="grid grid-cols-1 lg:grid-cols-[115px_minmax(0,1.4fr)_minmax(124px,0.8fr)_minmax(0,1.1fr)_184px] items-center gap-3 lg:gap-5 px-4 sm:px-5 lg:px-6 py-3.5 lg:py-4 cursor-pointer"
                         >
-                          {/* Column 1: Item Identity */}
+                          {/* Column 1 (Far-Left): Latest Activity Date & Status (Asia/Phnom_Penh) */}
+                          <div title={tooltipLines} className="min-w-0 leading-tight">
+                            {activityMeta ? (
+                              <>
+                                {/* Mobile subtle top timestamp line */}
+                                <p className="lg:hidden font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
+                                  {activityMeta.date} · {activityMeta.time} ·{' '}
+                                  <span className="font-sans">
+                                    {isKm ? activityMeta.labelKm : activityMeta.labelEn}
+                                  </span>
+                                </p>
+                                {/* Desktop stacked 2-line Phnom Penh date cell */}
+                                <div className="hidden lg:block">
+                                  <p className="font-mono-num tabular-nums text-xs font-medium text-stone-900 dark:text-[#F1F5F3] whitespace-nowrap">
+                                    {activityMeta.date}
+                                  </p>
+                                  <p className="font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B] mt-0.5 whitespace-nowrap">
+                                    {activityMeta.time}{' '}
+                                    <span aria-hidden="true" className="opacity-60">
+                                      ·
+                                    </span>{' '}
+                                    <span className="font-sans">
+                                      {isKm ? activityMeta.labelKm : activityMeta.labelEn}
+                                    </span>
+                                  </p>
+                                </div>
+                              </>
+                            ) : (
+                              <span className="font-mono-num tabular-nums text-xs text-stone-400 dark:text-[#6B7E74]">
+                                —
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Column 2: Item Identity (Expand Chevron tucked cleanly beside item name) */}
                           <div className="min-w-0 flex items-center gap-2.5">
                             <button
                               type="button"
@@ -2202,31 +2242,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                 style={{ width: `${item.progressPct}%` }}
                               />
                             </div>
-                          </div>
-
-                          {/* Column 4: Registered / Last Activity (Asia/Phnom_Penh UTC+7) */}
-                          <div
-                            title={tooltipLines}
-                            className="min-w-0 pl-9 lg:pl-0 flex items-center justify-between lg:block gap-2"
-                          >
-                            <span className="lg:hidden text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
-                              {t.inventory.registeredActivityCol}
-                            </span>
-                            {primaryTs ? (
-                              <div className="flex items-baseline gap-1.5 lg:block leading-tight">
-                                <p className="font-mono-num tabular-nums text-xs font-medium text-stone-800 dark:text-[#F1F5F3] whitespace-nowrap">
-                                  {primaryTs.date}
-                                </p>
-                                <p className="font-mono-num tabular-nums text-[11px] text-stone-500 dark:text-[#94A39B] lg:mt-0.5 whitespace-nowrap">
-                                  {primaryTs.time}{' '}
-                                  <span className="text-[10px] opacity-70">ICT</span>
-                                </p>
-                              </div>
-                            ) : (
-                              <span className="font-mono-num tabular-nums text-xs text-stone-400 dark:text-[#6B7E74]">
-                                —
-                              </span>
-                            )}
                           </div>
 
                           {/* Column 5: Restock Primary Action + Compact 40x40 MoreVertical Menu Trigger */}

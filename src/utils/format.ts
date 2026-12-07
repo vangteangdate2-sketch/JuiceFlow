@@ -1,4 +1,12 @@
-import type { Ingredient, IngredientUnit, NetSizeUnit, Product, ProductVariant, RecipeItem } from '../types';
+import type {
+  AuditLogEntry,
+  Ingredient,
+  IngredientUnit,
+  NetSizeUnit,
+  Product,
+  ProductVariant,
+  RecipeItem,
+} from '../types';
 
 export const BUSINESS_TIMEZONE = 'Asia/Phnom_Penh';
 
@@ -128,6 +136,79 @@ export function formatPhnomPenhTimestamp(
   return {
     date: `${day} ${month} ${year}`,
     time: `${hour}:${minute}`,
+  };
+}
+
+export type LatestActivityStatus = 'created' | 'restocked' | 'updated';
+
+export interface LatestActivityMeta {
+  date: string;
+  time: string;
+  status: LatestActivityStatus;
+  labelEn: string;
+  labelKm: string;
+  isoTimestamp: string;
+  actorName?: string;
+}
+
+/**
+ * Resolves the newest available activity timestamp (updatedAt || createdAt) formatted in
+ * Asia/Phnom_Penh (UTC+7) along with a concise EN/KM activity status sub-label.
+ * Returns null for legacy items with no recorded timestamp so tables render a clean "—".
+ */
+export function getLatestActivityMeta(item: {
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  history?: AuditLogEntry[];
+}): LatestActivityMeta | null {
+  const latestHistory =
+    Array.isArray(item.history) && item.history.length > 0
+      ? item.history[item.history.length - 1]
+      : undefined;
+  const newestIso = item.updatedAt || item.createdAt || latestHistory?.timestamp;
+  const formatted = formatPhnomPenhTimestamp(newestIso);
+  if (!formatted || !newestIso) {
+    return null;
+  }
+
+  let status: LatestActivityStatus;
+  if (
+    !item.updatedAt ||
+    (item.createdAt && item.updatedAt === item.createdAt) ||
+    (latestHistory?.action === 'created' && item.history?.length === 1)
+  ) {
+    status = 'created';
+  } else if (latestHistory?.action === 'restocked') {
+    status = 'restocked';
+  } else {
+    status = 'updated';
+  }
+
+  const labelEn =
+    status === 'created' ? 'Created' : status === 'restocked' ? 'Restocked' : 'Updated';
+  const labelKm =
+    status === 'created'
+      ? 'បានបង្កើត'
+      : status === 'restocked'
+        ? 'បានបន្ថែមស្តុក'
+        : 'បានកែប្រែ';
+
+  const actorName =
+    (typeof item.updatedBy === 'string' && item.updatedBy.trim()) ||
+    latestHistory?.actorName ||
+    (typeof item.createdBy === 'string' && item.createdBy.trim()) ||
+    undefined;
+
+  return {
+    date: formatted.date,
+    time: formatted.time,
+    status,
+    labelEn,
+    labelKm,
+    isoTimestamp: newestIso,
+    actorName,
   };
 }
 
