@@ -79,6 +79,7 @@ import {
   resolveProductCategoryId,
 } from '../utils/categories';
 import { useFilterVisibility } from '../hooks/useFilterVisibility';
+import { getPaymentTextColor } from '../utils/paymentColors';
 
 interface CartEntry {
   key: string; // `${productId}::${variantId || ''}::${packId || ''}`
@@ -2033,10 +2034,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setPaymentMethod(pm)}
-                      className={`h-11 px-1.5 text-[11px] xl:text-xs font-semibold rounded-lg border transition-all active:scale-[0.97] whitespace-nowrap truncate ${
+                      className={`h-11 px-1.5 text-[11px] xl:text-xs rounded-lg border transition-all active:scale-[0.97] whitespace-nowrap truncate ${getPaymentTextColor(
+                        pm
+                      )} ${
                         selected
-                          ? 'border-[#0D5C3E] bg-[#E6F2ED] text-[#0D5C3E] dark:border-[#10B981] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
-                          : 'border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] text-stone-700 dark:text-[#F1F5F3] hover:bg-stone-50 dark:hover:bg-[#1F3028]'
+                          ? 'font-semibold border-current bg-stone-50/90 dark:bg-[#18251F] ring-1 ring-inset ring-current/25'
+                          : 'font-medium border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] opacity-80 hover:opacity-100 hover:bg-stone-50 dark:hover:bg-[#1F3028]'
                       }`}
                     >
                       {t.paymentMethods[pm]}
@@ -2324,10 +2327,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                             role="radio"
                             aria-checked={selected}
                             onClick={() => setPaymentMethod(pm)}
-                            className={`h-11 px-1.5 text-xs font-semibold rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap truncate ${
+                            className={`h-11 px-1.5 text-xs rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap truncate ${getPaymentTextColor(
+                              pm
+                            )} ${
                               selected
-                                ? 'border-[#0D5C3E] bg-[#E6F2ED] text-[#0D5C3E] dark:border-[#10B981] dark:bg-[#064E3B] dark:text-[#D1FAE5]'
-                                : 'border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] text-stone-700 dark:text-[#F1F5F3]'
+                                ? 'font-semibold border-current bg-stone-50/90 dark:bg-[#18251F] ring-1 ring-inset ring-current/25'
+                                : 'font-medium border-stone-200 dark:border-[#24352C] bg-white dark:bg-[#18251F] opacity-80 hover:opacity-100'
                             }`}
                           >
                             {t.paymentMethods[pm]}
@@ -2386,21 +2391,36 @@ export const SalesView: React.FC<SalesViewProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:w-full">
-              {(['all', 'cash', 'khqr', 'aba', 'acleda'] as const).map((pm) => (
-                <button
-                  key={pm}
-                  type="button"
-                  onClick={() => setPaymentFilter(pm)}
-                  className={`h-11 px-3.5 text-xs font-medium rounded-lg transition-all active:scale-[0.97] whitespace-nowrap shrink-0 border ${
-                    paymentFilter === pm
-                      ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#10B981] dark:text-[#042419] dark:border-[#10B981] font-semibold'
-                      : 'bg-stone-100 text-stone-700 border-transparent hover:bg-stone-200 dark:bg-[#18251F] dark:text-[#94A39B] dark:border-[#24352C] dark:hover:bg-[#1F3028] dark:hover:text-[#F1F5F3]'
-                  }`}
-                >
-                  {pm === 'all' ? t.common.all : t.paymentMethods[pm]}
-                </button>
-              ))}
+            <div
+              role="tablist"
+              aria-label={t.common.payment}
+              className="flex items-center gap-1 flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:w-full"
+            >
+              {(['all', 'cash', 'khqr', 'aba', 'acleda'] as const).map((pm) => {
+                const active = paymentFilter === pm;
+                const colorClass =
+                  pm === 'all'
+                    ? active
+                      ? 'text-stone-900 dark:text-[#F1F5F3]'
+                      : 'text-stone-500 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
+                    : getPaymentTextColor(pm);
+                return (
+                  <button
+                    key={pm}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setPaymentFilter(pm)}
+                    className={`h-10 px-3 text-xs border-b-2 transition-all active:scale-[0.97] whitespace-nowrap shrink-0 bg-transparent ${colorClass} ${
+                      active
+                        ? 'border-current font-semibold'
+                        : 'border-transparent font-medium opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {pm === 'all' ? t.common.all : t.paymentMethods[pm]}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -2523,8 +2543,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                               .join(' · ')}
                           </p>
                         </td>
-                        <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
-                          <span className="font-medium text-stone-700 dark:text-[#F1F5F3]">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span
+                            className={`font-medium text-xs ${getPaymentTextColor(
+                              sale.paymentMethod
+                            )}`}
+                          >
                             {t.paymentMethods[normalizePaymentMethod(sale.paymentMethod)]}
                           </span>
                           {sale.paymentMethod === 'cash' &&
@@ -2887,8 +2911,14 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   </span>
                 </h2>
                 <p className="text-xs text-stone-500 dark:text-[#94A39B]">
-                  {t.paymentMethods[normalizePaymentMethod(detailSale.paymentMethod)]} · {detailSale.recordedBy} ·{' '}
-                  {detailSale.customerName}
+                  <span
+                    className={`font-medium text-xs ${getPaymentTextColor(
+                      detailSale.paymentMethod
+                    )}`}
+                  >
+                    {t.paymentMethods[normalizePaymentMethod(detailSale.paymentMethod)]}
+                  </span>{' '}
+                  · {detailSale.recordedBy} · {detailSale.customerName}
                 </p>
               </div>
               <button

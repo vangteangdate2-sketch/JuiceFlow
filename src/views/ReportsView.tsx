@@ -53,8 +53,15 @@ import { useTheme } from '../hooks/useTheme';
 import { useFilterVisibility } from '../hooks/useFilterVisibility';
 import { CategoryFilterPills } from '../components/CategoryFilterPills';
 import { InfoHint } from '../components/InfoHint';
+import { getPaymentTextColor } from '../utils/paymentColors';
 
 type PeriodPreset = 'today' | 'week' | 'month' | 'custom';
+
+function getProfitColorClass(value: number): string {
+  if (value > 0) return 'text-emerald-600 dark:text-emerald-400';
+  if (value < 0) return 'text-rose-600 dark:text-rose-400';
+  return 'text-stone-500 dark:text-[#94A39B]';
+}
 
 function getStartOfWeekIso(referenceIso: string): string {
   const [y, m, d] = referenceIso.split('-').map(Number);
@@ -248,42 +255,6 @@ export const ReportsView: React.FC = () => {
     report.paymentOrderCountsByMethod,
   ]);
 
-  // Compact 1-line muted summary caption (hidden completely when orders = 0)
-  const compactStatusNote = useMemo(() => {
-    if (report.completedOrderCount === 0) return null;
-
-    const netKhr = formatKhr(report.netProfitKhr);
-    const netUsd = formatUsdRef(report.netProfitKhr, usdRate);
-
-    if (activeCategoryName) {
-      return isKm
-        ? `${periodLabel} · ${activeCategoryName}៖ ${report.unitsSoldNet} មុខ (${report.completedOrderCount} វិក្កយបត្រ) · អត្រាចំណេញដុល ${report.grossMarginPct}% · ចំណេញដុល ${formatKhr(report.grossProfitKhr)}`
-        : `${periodLabel} · ${activeCategoryName}: ${report.unitsSoldNet} ${
-            report.unitsSoldNet === 1 ? 'unit' : 'units'
-          } across ${report.completedOrderCount} ${
-            report.completedOrderCount === 1 ? 'order' : 'orders'
-          } · ${report.grossMarginPct}% gross margin · Gross profit ${formatKhr(report.grossProfitKhr)}`;
-    }
-
-    return isKm
-      ? `${periodLabel} · ${report.completedOrderCount} វិក្កយបត្រ · អត្រាចំណេញដុល ${report.grossMarginPct}% · ប្រាក់ចំណេញសុទ្ធ ${netKhr} (${netUsd}, ${report.netMarginPct}%)`
-      : `${periodLabel} · ${report.completedOrderCount} ${
-          report.completedOrderCount === 1 ? 'order' : 'orders'
-        } · ${report.grossMarginPct}% gross margin · Net income ${netKhr} (${netUsd}, ${report.netMarginPct}%)`;
-  }, [
-    activeCategoryName,
-    report.completedOrderCount,
-    report.operatingExpensesKhr,
-    report.unitsSoldNet,
-    report.grossMarginPct,
-    report.grossProfitKhr,
-    report.netProfitKhr,
-    report.netMarginPct,
-    usdRate,
-    periodLabel,
-    isKm,
-  ]);
-
   const operatingCategorySeries = useMemo(() => {
     const catMap = new Map<ExpenseCategory, number>();
     for (const e of expenses) {
@@ -456,17 +427,19 @@ export const ReportsView: React.FC = () => {
   };
 
   const getPaymentMeta = (pm: PaymentMethod) => {
+    const labelColor = getPaymentTextColor(pm);
     if (pm === 'cash') {
       return {
         label: isKm ? 'សាច់ប្រាក់' : 'Cash',
         sub: isKm ? 'ថតដាក់ប្រាក់ផ្ទាល់' : 'Physical cash drawer',
         icon: Banknote,
+        labelColor,
         accent:
-          'bg-gradient-to-br from-emerald-50 to-teal-100/80 text-emerald-700 border-emerald-200/90 shadow-xs shadow-emerald-500/10 dark:from-emerald-500/20 dark:to-teal-500/10 dark:text-emerald-300 dark:border-emerald-500/35',
+          'bg-gradient-to-br from-emerald-50 to-teal-100/80 text-emerald-600 border-emerald-200/90 shadow-xs shadow-emerald-500/10 dark:from-emerald-500/20 dark:to-teal-500/10 dark:text-emerald-400 dark:border-emerald-500/35',
         barColor: 'bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300',
-        shareText: 'text-emerald-700 dark:text-emerald-300',
+        shareText: labelColor,
         activeBadge:
-          'bg-emerald-50/90 border-emerald-200/80 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300',
+          'bg-emerald-50/90 border-emerald-200/80 text-emerald-600 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-400',
         cardHover:
           'hover:border-emerald-300/90 hover:bg-emerald-50/25 dark:hover:border-emerald-500/45 dark:hover:bg-emerald-500/[0.04]',
         topGlow: 'from-emerald-500/80 to-teal-400/80',
@@ -477,15 +450,16 @@ export const ReportsView: React.FC = () => {
         label: 'KHQR',
         sub: isKm ? 'ស្កេនកូដបាគង KHQR' : 'Bakong QR transfer',
         icon: QrCode,
+        labelColor,
         accent:
-          'bg-gradient-to-br from-rose-50 to-red-100/85 text-rose-600 border-rose-200/90 shadow-xs shadow-rose-500/10 dark:from-rose-500/20 dark:to-red-500/10 dark:text-rose-300 dark:border-rose-500/35',
-        barColor: 'bg-gradient-to-r from-rose-600 to-red-500 dark:from-rose-400 dark:to-red-400',
-        shareText: 'text-rose-600 dark:text-rose-300',
+          'bg-gradient-to-br from-pink-50 to-rose-100/85 text-pink-600 border-pink-200/90 shadow-xs shadow-pink-500/10 dark:from-pink-500/20 dark:to-rose-500/10 dark:text-pink-400 dark:border-pink-500/35',
+        barColor: 'bg-gradient-to-r from-pink-600 to-rose-500 dark:from-pink-400 dark:to-rose-400',
+        shareText: labelColor,
         activeBadge:
-          'bg-rose-50/90 border-rose-200/80 text-rose-700 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300',
+          'bg-pink-50/90 border-pink-200/80 text-pink-600 dark:bg-pink-500/15 dark:border-pink-500/30 dark:text-pink-400',
         cardHover:
-          'hover:border-rose-300/90 hover:bg-rose-50/25 dark:hover:border-rose-500/45 dark:hover:bg-rose-500/[0.04]',
-        topGlow: 'from-rose-500/80 to-red-400/80',
+          'hover:border-pink-300/90 hover:bg-pink-50/25 dark:hover:border-pink-500/45 dark:hover:bg-pink-500/[0.04]',
+        topGlow: 'from-pink-500/80 to-rose-400/80',
       };
     }
     if (pm === 'aba') {
@@ -493,12 +467,13 @@ export const ReportsView: React.FC = () => {
         label: 'ABA Pay',
         sub: isKm ? 'ផ្ទេរប្រាក់ ABA' : 'ABA digital transfer',
         icon: Building2,
+        labelColor,
         accent:
-          'bg-gradient-to-br from-sky-50 to-cyan-100/85 text-sky-700 border-sky-200/90 shadow-xs shadow-sky-500/10 dark:from-sky-500/20 dark:to-cyan-500/10 dark:text-sky-300 dark:border-sky-500/35',
+          'bg-gradient-to-br from-sky-50 to-cyan-100/85 text-sky-600 border-sky-200/90 shadow-xs shadow-sky-500/10 dark:from-sky-500/20 dark:to-cyan-500/10 dark:text-sky-400 dark:border-sky-500/35',
         barColor: 'bg-gradient-to-r from-sky-600 to-cyan-500 dark:from-sky-400 dark:to-cyan-300',
-        shareText: 'text-sky-700 dark:text-sky-300',
+        shareText: labelColor,
         activeBadge:
-          'bg-sky-50/90 border-sky-200/80 text-sky-700 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-300',
+          'bg-sky-50/90 border-sky-200/80 text-sky-600 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-400',
         cardHover:
           'hover:border-sky-300/90 hover:bg-sky-50/25 dark:hover:border-sky-500/45 dark:hover:bg-sky-500/[0.04]',
         topGlow: 'from-sky-500/80 to-cyan-400/80',
@@ -508,12 +483,13 @@ export const ReportsView: React.FC = () => {
       label: isKm ? 'អេស៊ីលីដា' : 'ACLEDA',
       sub: isKm ? 'ផ្ទេរប្រាក់តាមធនាគារ អេស៊ីលីដា' : 'ACLEDA bank transfer',
       icon: Landmark,
+      labelColor,
       accent:
-        'bg-gradient-to-br from-amber-50 to-yellow-100/85 text-amber-700 border-amber-200/90 shadow-xs shadow-amber-500/10 dark:from-amber-500/20 dark:to-yellow-500/10 dark:text-amber-300 dark:border-amber-500/35',
+        'bg-gradient-to-br from-amber-50 to-yellow-100/85 text-amber-600 border-amber-200/90 shadow-xs shadow-amber-500/10 dark:from-amber-500/20 dark:to-yellow-500/10 dark:text-amber-400 dark:border-amber-500/35',
       barColor: 'bg-gradient-to-r from-amber-500 to-yellow-500 dark:from-amber-400 dark:to-yellow-300',
-      shareText: 'text-amber-700 dark:text-amber-300',
+      shareText: labelColor,
       activeBadge:
-        'bg-amber-50/90 border-amber-200/80 text-amber-700 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300',
+        'bg-amber-50/90 border-amber-200/80 text-amber-600 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-400',
       cardHover:
         'hover:border-amber-300/90 hover:bg-amber-50/25 dark:hover:border-amber-500/45 dark:hover:bg-amber-500/[0.04]',
       topGlow: 'from-amber-500/80 to-yellow-400/80',
@@ -725,12 +701,64 @@ export const ReportsView: React.FC = () => {
       {/* ================================================================== */}
       {/* 2. BORDERLESS 1-LINE SUMMARY CAPTION (HIDDEN WHEN ORDERS = 0)      */}
       {/* ================================================================== */}
-      {compactStatusNote && (
+      {report.completedOrderCount > 0 && (
         <p
           aria-label={isKm ? 'សង្ខេបហិរញ្ញវត្ថុ' : 'Financial summary'}
           className="text-xs text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate"
         >
-          {compactStatusNote}
+          {activeCategoryName ? (
+            isKm ? (
+              <>
+                {periodLabel} · {activeCategoryName}៖ {report.unitsSoldNet} មុខ (
+                {report.completedOrderCount} វិក្កយបត្រ) · អត្រាចំណេញដុល{' '}
+                <strong className={`font-semibold ${getProfitColorClass(report.grossMarginPct)}`}>
+                  {report.grossMarginPct}%
+                </strong>{' '}
+                · ចំណេញដុល{' '}
+                <strong className={`font-semibold ${getProfitColorClass(report.grossProfitKhr)}`}>
+                  {formatKhr(report.grossProfitKhr)}
+                </strong>
+              </>
+            ) : (
+              <>
+                {periodLabel} · {activeCategoryName}: {report.unitsSoldNet}{' '}
+                {report.unitsSoldNet === 1 ? 'unit' : 'units'} across {report.completedOrderCount}{' '}
+                {report.completedOrderCount === 1 ? 'order' : 'orders'} ·{' '}
+                <strong className={`font-semibold ${getProfitColorClass(report.grossMarginPct)}`}>
+                  {report.grossMarginPct}% gross margin
+                </strong>{' '}
+                · Gross profit{' '}
+                <strong className={`font-semibold ${getProfitColorClass(report.grossProfitKhr)}`}>
+                  {formatKhr(report.grossProfitKhr)}
+                </strong>
+              </>
+            )
+          ) : isKm ? (
+            <>
+              {periodLabel} · {report.completedOrderCount} វិក្កយបត្រ · អត្រាចំណេញដុល{' '}
+              <strong className={`font-semibold ${getProfitColorClass(report.grossMarginPct)}`}>
+                {report.grossMarginPct}%
+              </strong>{' '}
+              · ប្រាក់ចំណេញសុទ្ធ{' '}
+              <strong className={`font-semibold ${getProfitColorClass(report.netProfitKhr)}`}>
+                {formatKhr(report.netProfitKhr)} ({formatUsdRef(report.netProfitKhr, usdRate)},{' '}
+                {report.netMarginPct}%)
+              </strong>
+            </>
+          ) : (
+            <>
+              {periodLabel} · {report.completedOrderCount}{' '}
+              {report.completedOrderCount === 1 ? 'order' : 'orders'} ·{' '}
+              <strong className={`font-semibold ${getProfitColorClass(report.grossMarginPct)}`}>
+                {report.grossMarginPct}% gross margin
+              </strong>{' '}
+              · Net income{' '}
+              <strong className={`font-semibold ${getProfitColorClass(report.netProfitKhr)}`}>
+                {formatKhr(report.netProfitKhr)} ({formatUsdRef(report.netProfitKhr, usdRate)},{' '}
+                {report.netMarginPct}%)
+              </strong>
+            </>
+          )}
         </p>
       )}
 
@@ -782,7 +810,7 @@ export const ReportsView: React.FC = () => {
           </p>
           <p className="mt-1.5 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
             {isKm ? 'អត្រាចំណេញដុល' : 'Gross Margin'}:{' '}
-            <strong className="font-semibold text-[#0F5C43] dark:text-[#34D399]">
+            <strong className={`font-semibold ${getProfitColorClass(report.grossMarginPct)}`}>
               {report.grossMarginPct}%
             </strong>{' '}
             · {formatUsdRef(report.netCogsKhr, usdRate)}
@@ -831,16 +859,18 @@ export const ReportsView: React.FC = () => {
             />
           </div>
           <p
-            className={`mt-2 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold tracking-tight truncate ${
-              report.netProfitKhr >= 0
-                ? 'text-[#0F5C43] dark:text-[#34D399]'
-                : 'text-red-700 dark:text-[#F87171]'
-            }`}
+            className={`mt-2 font-mono-num tabular-nums text-2xl max-md:text-lg max-md:leading-tight font-semibold tracking-tight truncate ${getProfitColorClass(
+              report.netProfitKhr
+            )}`}
           >
             {formatKhr(report.netProfitKhr)}
           </p>
           <p className="mt-1.5 text-xs max-md:text-[11px] text-stone-500 dark:text-[#94A39B] font-mono-num tabular-nums truncate">
-            {t.reports.netMargin}: {report.netMarginPct}% · {formatUsdRef(report.netProfitKhr, usdRate)}
+            {t.reports.netMargin}:{' '}
+            <strong className={`font-semibold ${getProfitColorClass(report.netMarginPct)}`}>
+              {report.netMarginPct}%
+            </strong>{' '}
+            · {formatUsdRef(report.netProfitKhr, usdRate)}
           </p>
         </div>
       </div>
@@ -916,7 +946,7 @@ export const ReportsView: React.FC = () => {
                         <Icon className="w-4 h-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+                        <p className={`text-sm font-semibold truncate ${meta.labelColor}`}>
                           {meta.label}
                         </p>
                         <p className="text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
@@ -1068,10 +1098,17 @@ export const ReportsView: React.FC = () => {
                     />
                   </dt>
                   <span className="text-[11px] font-mono-num text-stone-400 dark:text-[#94A39B]">
-                    {isKm ? 'អត្រាចំណេញដុល %' : 'Gross Margin %'}: {report.grossMarginPct}%
+                    {isKm ? 'អត្រាចំណេញដុល %' : 'Gross Margin %'}:{' '}
+                    <strong className={`font-semibold ${getProfitColorClass(report.grossMarginPct)}`}>
+                      {report.grossMarginPct}%
+                    </strong>
                   </span>
                 </div>
-                <dd className="font-mono-num font-semibold text-emerald-700 dark:text-[#34D399] whitespace-nowrap">
+                <dd
+                  className={`font-mono-num font-semibold whitespace-nowrap ${getProfitColorClass(
+                    report.grossProfitKhr
+                  )}`}
+                >
                   {formatKhr(report.grossProfitKhr)}
                 </dd>
               </div>
@@ -1107,16 +1144,17 @@ export const ReportsView: React.FC = () => {
                     />
                   </dt>
                   <span className="text-xs text-stone-500 dark:text-[#94A39B] font-mono-num">
-                    {t.reports.netMargin}: {report.netMarginPct}%
+                    {t.reports.netMargin}:{' '}
+                    <strong className={`font-semibold ${getProfitColorClass(report.netMarginPct)}`}>
+                      {report.netMarginPct}%
+                    </strong>
                   </span>
                 </div>
                 <div className="text-right shrink-0">
                   <dd
-                    className={`font-mono-num text-xl font-bold whitespace-nowrap ${
-                      report.netProfitKhr >= 0
-                        ? 'text-emerald-700 dark:text-[#34D399]'
-                        : 'text-red-700 dark:text-[#F87171]'
-                    }`}
+                    className={`font-mono-num text-xl font-bold whitespace-nowrap ${getProfitColorClass(
+                      report.netProfitKhr
+                    )}`}
                   >
                     {formatKhr(report.netProfitKhr)}
                   </dd>
@@ -1630,10 +1668,14 @@ export const ReportsView: React.FC = () => {
                           {formatKhr(row.netCogsKhr)}
                         </td>
                         <td className="py-3 px-5 text-right font-mono-num">
-                          <span className="font-semibold text-emerald-700 dark:text-[#34D399] block">
+                          <span
+                            className={`font-semibold block ${getProfitColorClass(
+                              row.grossProfitKhr
+                            )}`}
+                          >
                             {formatKhr(row.grossProfitKhr)}
                           </span>
-                          <span className="text-[11px] text-stone-400 dark:text-[#94A39B]">
+                          <span className={`text-[11px] ${getProfitColorClass(row.marginPct)}`}>
                             {row.marginPct}%
                           </span>
                         </td>
@@ -1726,10 +1768,14 @@ export const ReportsView: React.FC = () => {
                         {formatKhr(row.netCogsKhr)}
                       </td>
                       <td className="py-3 px-6 text-right font-mono-num">
-                        <span className="font-semibold text-emerald-700 dark:text-[#34D399] block">
+                        <span
+                          className={`font-semibold block ${getProfitColorClass(
+                            row.grossProfitKhr
+                          )}`}
+                        >
                           {formatKhr(row.grossProfitKhr)}
                         </span>
-                        <span className="text-[11px] text-stone-400 dark:text-[#94A39B]">
+                        <span className={`text-[11px] ${getProfitColorClass(row.marginPct)}`}>
                           {row.marginPct}%
                         </span>
                       </td>

@@ -19,6 +19,7 @@ import { useFilterVisibility } from '../hooks/useFilterVisibility';
 import type { Expense, ExpenseCategory, ExpenseScope, PaymentMethod } from '../types';
 import { formatKhr, formatUsdRef, todayIso } from '../utils/format';
 import { isLegacyInventoryPurchaseExpense, normalizePaymentMethod } from '../utils/inventoryEngine';
+import { getPaymentTextColor } from '../utils/paymentColors';
 import { CurrencyInput } from '../components/CurrencyInput';
 import { FloatingActionBar } from '../components/FloatingActionBar';
 import { InfoHint } from '../components/InfoHint';
@@ -77,11 +78,16 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   const [scopeFilter, setScopeFilter] = useState<'all' | ExpenseScope>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ExpenseCategory>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentMethod>('all');
   const [search, setSearch] = useState('');
   const { filtersOpen, toggleFilters } = useFilterVisibility();
-  const drawerFilterCount = categoryFilter !== 'all' ? 1 : 0;
+  const drawerFilterCount =
+    (categoryFilter !== 'all' ? 1 : 0) + (paymentFilter !== 'all' ? 1 : 0);
   const hasActiveFilters =
-    categoryFilter !== 'all' || scopeFilter !== 'all' || search.trim().length > 0;
+    categoryFilter !== 'all' ||
+    paymentFilter !== 'all' ||
+    scopeFilter !== 'all' ||
+    search.trim().length > 0;
 
   // Compact inline Add / Edit Expense form state
   const [formOpen, setFormOpen] = useState(false);
@@ -306,6 +312,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     return expenses.filter((e) => {
       if (scopeFilter !== 'all' && e.scope !== scopeFilter) return false;
       if (categoryFilter !== 'all' && e.category !== categoryFilter) return false;
+      if (paymentFilter !== 'all' && normalizePaymentMethod(e.paymentMethod) !== paymentFilter)
+        return false;
       if (!q) return true;
       return (
         e.title.toLowerCase().includes(q) ||
@@ -314,7 +322,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         e.recordedBy.toLowerCase().includes(q)
       );
     });
-  }, [expenses, scopeFilter, categoryFilter, search]);
+  }, [expenses, scopeFilter, categoryFilter, paymentFilter, search]);
 
   const openNew = () => {
     setEditing(null);
@@ -642,6 +650,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 type="button"
                 onClick={() => {
                   setCategoryFilter('all');
+                  setPaymentFilter('all');
                   setScopeFilter('all');
                   setSearch('');
                 }}
@@ -729,7 +738,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               : '!mt-0 grid-rows-[0fr] opacity-0 pointer-events-none'
           }`}
         >
-          <div className="overflow-hidden">
+          <div className="overflow-hidden space-y-2.5">
             <div className="flex items-center gap-2.5 min-w-0 max-md:w-full">
               <span className="text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] w-16 shrink-0">
                 {t.expenses.categoryLabel}
@@ -762,6 +771,43 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       }`}
                     >
                       <span>{t.expenseCategories[c]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 min-w-0 max-md:w-full">
+              <span className="text-[11px] font-semibold text-stone-500 dark:text-[#94A39B] w-16 shrink-0">
+                {t.common.payment}
+              </span>
+              <div
+                role="tablist"
+                aria-label={t.common.payment}
+                className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1 py-0.5 max-md:pr-2"
+              >
+                {(['all', 'cash', 'khqr', 'aba', 'acleda'] as const).map((pm) => {
+                  const active = paymentFilter === pm;
+                  const colorClass =
+                    pm === 'all'
+                      ? active
+                        ? 'text-stone-900 dark:text-[#F1F5F3]'
+                        : 'text-stone-500 dark:text-[#94A39B] hover:text-stone-900 dark:hover:text-[#F1F5F3]'
+                      : getPaymentTextColor(pm);
+                  return (
+                    <button
+                      key={pm}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setPaymentFilter(pm)}
+                      className={`h-10 px-3 text-xs border-b-2 transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 bg-transparent ${colorClass} ${
+                        active
+                          ? 'border-current font-semibold'
+                          : 'border-transparent font-medium opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      {pm === 'all' ? t.common.all : t.paymentMethods[pm]}
                     </button>
                   );
                 })}
@@ -821,7 +867,15 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                           {t.expenseCategories[exp.category]}
                         </span>
                         <span className="text-[11px] text-stone-500 dark:text-[#94A39B] truncate">
-                          {scopeTag} · <span className="font-mono-num">{exp.expenseDate}</span>
+                          {scopeTag} ·{' '}
+                          <span
+                            className={`font-medium text-xs ${getPaymentTextColor(
+                              exp.paymentMethod
+                            )}`}
+                          >
+                            {t.paymentMethods[normalizePaymentMethod(exp.paymentMethod)]}
+                          </span>{' '}
+                          · <span className="font-mono-num">{exp.expenseDate}</span>
                         </span>
                       </div>
                     </div>
@@ -934,8 +988,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                               : t.expenses.scopeBusiness}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
-                        {t.paymentMethods[normalizePaymentMethod(exp.paymentMethod)]}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`font-medium text-xs ${getPaymentTextColor(
+                            exp.paymentMethod
+                          )}`}
+                        >
+                          {t.paymentMethods[normalizePaymentMethod(exp.paymentMethod)]}
+                        </span>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-[#94A39B] whitespace-nowrap">
                         {exp.recordedBy}
@@ -1181,18 +1241,26 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       <label className="block text-xs font-semibold text-stone-700 dark:text-[#D5DFDA] mb-1.5">
                         {t.common.payment}
                       </label>
-                      <div className="grid grid-cols-4 gap-1.5">
+                      <div
+                        className="grid grid-cols-4 gap-1.5"
+                        role="radiogroup"
+                        aria-label={t.common.payment}
+                      >
                         {(['cash', 'khqr', 'aba', 'acleda'] as PaymentMethod[]).map((pm) => {
                           const active = paymentMethod === pm;
                           return (
                             <button
                               key={pm}
                               type="button"
+                              role="radio"
+                              aria-checked={active}
                               onClick={() => setPaymentMethod(pm)}
-                              className={`h-11 px-2 text-xs font-semibold rounded-lg border transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
+                              className={`h-11 px-2 text-xs rounded-lg border transition-all duration-150 active:scale-[0.97] whitespace-nowrap truncate ${getPaymentTextColor(
+                                pm
+                              )} ${
                                 active
-                                  ? 'bg-emerald-50 dark:bg-[#064E3B] border-[#0F5C43] dark:border-[#10B981] text-[#0F5C43] dark:text-[#D1FAE5]'
-                                  : 'bg-white dark:bg-[#0F1814] border-stone-200 dark:border-[#24352C] text-stone-700 dark:text-[#D5DFDA] hover:bg-stone-50 dark:hover:bg-[#18251F]'
+                                  ? 'font-semibold bg-stone-50/90 dark:bg-[#18251F] border-current ring-1 ring-inset ring-current/25'
+                                  : 'font-medium bg-white dark:bg-[#0F1814] border-stone-200 dark:border-[#24352C] opacity-80 hover:opacity-100 hover:bg-stone-50 dark:hover:bg-[#18251F]'
                               }`}
                             >
                               {t.paymentMethods[pm]}

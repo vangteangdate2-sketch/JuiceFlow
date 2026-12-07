@@ -4,6 +4,7 @@ import type { Sale, WorkspaceSettings } from '../types';
 import { formatDateTimeInPhnomPenh, formatKhr, formatUsdRef } from '../utils/format';
 import { formatUsdClean } from '../utils/cashTender';
 import { normalizePaymentMethod } from '../utils/inventoryEngine';
+import { getPaymentTextColor } from '../utils/paymentColors';
 import { ModalPortal } from './ModalPortal';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -255,7 +256,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
               </div>
               <div className="flex justify-between">
                 <span className="text-stone-500">{isKm ? 'ការទូទាត់' : 'Payment'}</span>
-                <span className="uppercase font-semibold">{paymentMethodLabel}</span>
+                <span
+                  className={`uppercase font-semibold ${getPaymentTextColor(sale.paymentMethod, {
+                    lightSurfaceOnly: true,
+                  })} print:text-stone-900`}
+                >
+                  {paymentMethodLabel}
+                </span>
               </div>
               {sale.customerName && sale.customerName !== 'Walk-in' && (
                 <div className="flex justify-between">
