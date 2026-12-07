@@ -786,6 +786,12 @@ export interface StoreContextValue {
     categoryId: string,
     reassignToCategoryId?: string
   ) => Promise<OperationResult>;
+  assignItemCategory: (input: {
+    itemType: 'product' | 'ingredient';
+    itemId: string;
+    categoryId: string;
+    categoryName?: string;
+  }) => Promise<OperationResult>;
   saveProduct: (
     product: Omit<Product, 'id'> & { id?: string; barcodeSource?: BarcodeSource }
   ) => Promise<SaveProductResult>;
@@ -2550,6 +2556,128 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           await batch.commit();
         } catch (err) {
           handleFirestoreError(err, OperationType.DELETE, path);
+        }
+      }
+
+      return { ok: true };
+    },
+    [user, cloudWorkspaceId]
+  );
+
+  const assignItemCategory = useCallback(
+    async (input: {
+      itemType: 'product' | 'ingredient';
+      itemId: string;
+      categoryId: string;
+      categoryName?: string;
+    }): Promise<OperationResult> => {
+      const cur = latestRef.current;
+      const safeCategoryId =
+        typeof input.categoryId === 'string' && input.categoryId.trim().length > 0
+          ? sanitizeString(input.categoryId, 64)
+          : UNCATEGORIZED_ID;
+      const targetCategory = cur.categories.find((c) => c.id === safeCategoryId);
+      const fallbackName = sanitizeString(input.categoryName || '', 64);
+      if (!targetCategory && safeCategoryId !== UNCATEGORIZED_ID && !fallbackName) {
+        return { ok: false, error: 'Selected category not found.' };
+      }
+
+      const categoryLabel = targetCategory?.name || fallbackName || 'Uncategorized';
+      const actorName =
+        sanitizeString(cur.settings.activeOperator || user?.displayName || 'Family', 80) || 'Family';
+      const nowIso = new Date().toISOString();
+
+      if (input.itemType === 'product') {
+        const existingProd = cur.products.find((p) => p.id === input.itemId);
+        if (!existingProd) {
+          return { ok: false, error: 'Product not found.' };
+        }
+        const currentCategoryId = resolveProductCategoryId(existingProd, cur.categories);
+        if (currentCategoryId === safeCategoryId) {
+          return { ok: true };
+        }
+
+        const nextHistory = appendAuditHistory(existingProd.history, {
+          timestamp: nowIso,
+          action: 'updated',
+          actorName,
+          summary: `Category: ${categoryLabel}`,
+        });
+
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === existingProd.id
+              ? {
+                  ...p,
+                  category: safeCategoryId,
+                  categoryId: safeCategoryId,
+                  updatedAt: nowIso,
+                  updatedBy: actorName,
+                  history: nextHistory,
+                }
+              : p
+          )
+        );
+
+        if (user && cloudWorkspaceId) {
+          const path = `workspaces/${cloudWorkspaceId}/products/${existingProd.id}`;
+          try {
+            await updateDoc(doc(db, 'workspaces', cloudWorkspaceId, 'products', existingProd.id), {
+              category: safeCategoryId,
+              categoryId: safeCategoryId,
+              updatedBy: actorName,
+              history: nextHistory,
+              updatedAt: serverTimestamp(),
+            });
+          } catch (err) {
+            handleFirestoreError(err, OperationType.UPDATE, path);
+          }
+        }
+
+        return { ok: true };
+      }
+
+      const existingIng = cur.ingredients.find((i) => i.id === input.itemId);
+      if (!existingIng) {
+        return { ok: false, error: 'Ingredient not found.' };
+      }
+      const currentCategoryId = resolveIngredientCategoryId(existingIng, cur.categories);
+      if (currentCategoryId === safeCategoryId) {
+        return { ok: true };
+      }
+
+      const nextHistory = appendAuditHistory(existingIng.history, {
+        timestamp: nowIso,
+        action: 'updated',
+        actorName,
+        summary: `Category: ${categoryLabel}`,
+      });
+
+      setIngredients((prev) =>
+        prev.map((i) =>
+          i.id === existingIng.id
+            ? {
+                ...i,
+                categoryId: safeCategoryId,
+                updatedAt: nowIso,
+                updatedBy: actorName,
+                history: nextHistory,
+              }
+            : i
+        )
+      );
+
+      if (user && cloudWorkspaceId) {
+        const path = `workspaces/${cloudWorkspaceId}/ingredients/${existingIng.id}`;
+        try {
+          await updateDoc(doc(db, 'workspaces', cloudWorkspaceId, 'ingredients', existingIng.id), {
+            categoryId: safeCategoryId,
+            updatedBy: actorName,
+            history: nextHistory,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
         }
       }
 
@@ -4842,6 +4970,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     addCategory,
     updateCategory,
     deleteCategory,
+    assignItemCategory,
     saveProduct,
     deleteProduct,
     lookupBarcode,

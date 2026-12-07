@@ -71,6 +71,10 @@ export const TRANSLATIONS = {
       history: 'History',
       posActive: 'POS Active',
       hidden: 'Hidden',
+      assignCategory: '+ Assign',
+      newCategoryPlaceholder: 'New category name...',
+      addNewCategory: '+ New Category',
+      categoryAndType: 'Category & Type',
     },
     paymentMethods: {
       cash: 'Cash',
@@ -93,6 +97,7 @@ export const TRANSLATIONS = {
     } as Record<ProductType, string>,
     stockTiers: {
       ingredient: 'Raw Ingredients',
+      ingredientSingular: 'Raw Ingredient',
       packaged: 'Retail Packaged',
     },
     expenseCategories: {
@@ -489,6 +494,10 @@ export const TRANSLATIONS = {
       history: 'ប្រវត្តិស្តុក',
       posActive: 'កំពុងលក់លើ POS',
       hidden: 'បានលាក់',
+      assignCategory: '+ កំណត់ប្រភេទ',
+      newCategoryPlaceholder: 'ឈ្មោះប្រភេទថ្មី...',
+      addNewCategory: '+ ប្រភេទថ្មី',
+      categoryAndType: 'ប្រភេទ',
     },
     paymentMethods: {
       cash: 'សាច់ប្រាក់',
@@ -511,6 +520,7 @@ export const TRANSLATIONS = {
     } as Record<ProductType, string>,
     stockTiers: {
       ingredient: 'វត្ថុធាតុដើម',
+      ingredientSingular: 'វត្ថុធាតុដើម',
       packaged: 'ទំនិញវេចខ្ចប់ស្រាប់',
     },
     expenseCategories: {
