@@ -1471,7 +1471,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               usdRate: Number(d.usdRate) || prev.usdRate,
               posExchangeRate:
                 d.posExchangeRate !== undefined && Number(d.posExchangeRate) > 0
-                  ? Math.round(Number(d.posExchangeRate))
+                  ? Number(d.posExchangeRate)
                   : prev.posExchangeRate ?? 4000,
               language: prev.language,
               familyMembers:
@@ -4759,7 +4759,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               usdRate: Number(d.usdRate) || prev.usdRate,
               posExchangeRate:
                 d.posExchangeRate !== undefined && Number(d.posExchangeRate) > 0
-                  ? Math.round(Number(d.posExchangeRate))
+                  ? Number(d.posExchangeRate)
                   : prev.posExchangeRate ?? 4000,
               language: prev.language,
               familyMembers:

@@ -51,6 +51,7 @@ import { FIREBASE_PROJECT_ID } from '../lib/firebase';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { CategoryColorPickerDropdown } from '../components/CategoryColorPickerDropdown';
+import { ModalPortal } from '../components/ModalPortal';
 import {
   addCashPreset,
   DEFAULT_CASH_PRESETS,
@@ -220,6 +221,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [enableOpenFoodFactsLookup, setEnableOpenFoodFactsLookup] = useState(
     settings.enableOpenFoodFactsLookup !== false
   );
+  const [rateFormError, setRateFormError] = useState<string | null>(null);
+  const [pendingRateConfirm, setPendingRateConfirm] = useState<{
+    posExchangeRate: number;
+    usdRate: number;
+    lowStockDefault: number;
+    posChanged: boolean;
+    usdChanged: boolean;
+  } | null>(null);
+  const [savingRates, setSavingRates] = useState(false);
 
   // Quick-Cash Presets state
   const [newPresetInput, setNewPresetInput] = useState('');
@@ -314,6 +324,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     String(settings.usdRate) !== usdRate.trim() ||
     String(settings.lowStockDefault) !== lowStockDefault.trim();
 
+  const formatRateNumber = (val: number) =>
+    val.toLocaleString('en-US', { maximumFractionDigits: 4 });
+
+  useEffect(() => {
+    if (!pendingRateConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !savingRates) {
+        setPendingRateConfirm(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingRateConfirm, savingRates]);
+
   const handleSaveShopProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     await updateSettings({
@@ -325,12 +349,82 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleSaveCurrencyRates = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateSettings({
-      usdRate: Math.max(100, Number(usdRate) || 4000),
-      posExchangeRate: Math.max(100, Math.round(Number(posExchangeRate) || 4000)),
-      lowStockDefault: Math.max(0, Number(lowStockDefault) || 15),
-    });
-    flashSavedBadge();
+    setRateFormError(null);
+
+    const trimmedPos = posExchangeRate.trim();
+    const trimmedUsd = usdRate.trim();
+    const trimmedLow = lowStockDefault.trim();
+
+    const parsedPos = Number(trimmedPos);
+    const parsedUsd = Number(trimmedUsd);
+    const parsedLow = Number(trimmedLow);
+
+    if (!trimmedPos || !Number.isFinite(parsedPos) || parsedPos < 1 || parsedPos > 100000) {
+      setRateFormError(
+        isKm
+          ? 'សូមបញ្ចូលអត្រាប្តូរប្រាក់ POS ចន្លោះពី 1 ដល់ 100,000 ៛។'
+          : 'Please enter a valid POS exchange rate between 1 and 100,000 ៛.'
+      );
+      return;
+    }
+    if (!trimmedUsd || !Number.isFinite(parsedUsd) || parsedUsd < 1 || parsedUsd > 100000) {
+      setRateFormError(
+        isKm
+          ? 'សូមបញ្ចូលអត្រាប្តូរប្រាក់យោងចន្លោះពី 1 ដល់ 100,000 ៛។'
+          : 'Please enter a valid Reference exchange rate between 1 and 100,000 ៛.'
+      );
+      return;
+    }
+    if (trimmedLow === '' || !Number.isFinite(parsedLow) || parsedLow < 0) {
+      setRateFormError(
+        isKm
+          ? 'សូមបញ្ចូលកម្រិតជូនដំណឹងស្តុកជិតអស់ឱ្យបានត្រឹមត្រូវ។'
+          : 'Please enter a valid default low-stock alert threshold.'
+      );
+      return;
+    }
+
+    const posChanged = parsedPos !== (settings.posExchangeRate ?? 4000);
+    const usdChanged = parsedUsd !== settings.usdRate;
+
+    if (posChanged || usdChanged) {
+      setPendingRateConfirm({
+        posExchangeRate: parsedPos,
+        usdRate: parsedUsd,
+        lowStockDefault: parsedLow,
+        posChanged,
+        usdChanged,
+      });
+      return;
+    }
+
+    setSavingRates(true);
+    try {
+      await updateSettings({
+        usdRate: parsedUsd,
+        posExchangeRate: parsedPos,
+        lowStockDefault: parsedLow,
+      });
+      flashSavedBadge();
+    } finally {
+      setSavingRates(false);
+    }
+  };
+
+  const handleConfirmSaveRates = async () => {
+    if (!pendingRateConfirm || savingRates) return;
+    setSavingRates(true);
+    try {
+      await updateSettings({
+        usdRate: pendingRateConfirm.usdRate,
+        posExchangeRate: pendingRateConfirm.posExchangeRate,
+        lowStockDefault: pendingRateConfirm.lowStockDefault,
+      });
+      setPendingRateConfirm(null);
+      flashSavedBadge();
+    } finally {
+      setSavingRates(false);
+    }
   };
 
   const handleToggleAllowNegativeStock = async (next: boolean) => {
@@ -987,11 +1081,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <input
                 id="settings-pos-rate"
                 type="number"
-                inputMode="numeric"
-                min={100}
-                step={50}
+                inputMode="decimal"
+                min={1}
+                step="any"
                 value={posExchangeRate}
-                onChange={(e) => setPosExchangeRate(e.target.value)}
+                onChange={(e) => {
+                  setPosExchangeRate(e.target.value);
+                  if (rateFormError) setRateFormError(null);
+                }}
                 className={`${INPUT_CLASS} font-mono-num`}
               />
             </div>
@@ -1006,11 +1103,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <input
                 id="settings-usd-rate"
                 type="number"
-                inputMode="numeric"
-                min={100}
-                step={50}
+                inputMode="decimal"
+                min={1}
+                step="any"
                 value={usdRate}
-                onChange={(e) => setUsdRate(e.target.value)}
+                onChange={(e) => {
+                  setUsdRate(e.target.value);
+                  if (rateFormError) setRateFormError(null);
+                }}
                 className={`${INPUT_CLASS} font-mono-num`}
               />
             </div>
@@ -1029,16 +1129,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 min={0}
                 step={1}
                 value={lowStockDefault}
-                onChange={(e) => setLowStockDefault(e.target.value)}
+                onChange={(e) => {
+                  setLowStockDefault(e.target.value);
+                  if (rateFormError) setRateFormError(null);
+                }}
                 className={`${INPUT_CLASS} font-mono-num`}
               />
             </div>
           </div>
 
+          {rateFormError && (
+            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {rateFormError}
+            </p>
+          )}
+
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={!currencyRatesDirty}
+              disabled={!currencyRatesDirty || savingRates}
               className={currencyRatesDirty ? PRIMARY_BTN_CLASS : OUTLINE_BTN_CLASS}
             >
               {t.common.save}
@@ -2280,6 +2389,107 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       </SectionGroup>
+
+      {/* Exchange Rate Confirmation Modal */}
+      {pendingRateConfirm && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-sm animate-backdrop"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !savingRates) {
+                setPendingRateConfirm(null);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-rate-modal-title"
+              className="w-full max-w-md bg-white dark:bg-[#111916] border border-slate-200/80 dark:border-emerald-950/60 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden animate-modal"
+            >
+              <div className="px-6 py-4 border-b border-slate-200/70 dark:border-[#24352C] flex items-center justify-between gap-3">
+                <h3
+                  id="confirm-rate-modal-title"
+                  className="font-display text-base font-semibold text-slate-900 dark:text-[#F1F5F3]"
+                >
+                  {isKm ? 'បញ្ជាក់អត្រាប្តូរប្រាក់' : 'Confirm Exchange Rate'}
+                </h3>
+                <button
+                  type="button"
+                  disabled={savingRates}
+                  onClick={() => setPendingRateConfirm(null)}
+                  aria-label={t.common.close}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-[#94A39B] hover:bg-slate-100 dark:hover:bg-[#1F3028] transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <p className="text-sm text-slate-600 dark:text-[#C4D1CA]">
+                  {isKm
+                    ? 'សូមពិនិត្យ និងបញ្ជាក់អត្រាប្តូរប្រាក់ថ្មីដែលអ្នកបានកំណត់៖'
+                    : 'Please verify and confirm the exchange rate you entered before saving:'}
+                </p>
+
+                <div className="rounded-xl border border-slate-200/80 dark:border-[#24352C] bg-slate-50/70 dark:bg-[#15201B] divide-y divide-slate-200/60 dark:divide-[#24352C]">
+                  {pendingRateConfirm.posChanged && (
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-slate-600 dark:text-[#94A39B]">
+                        {t.settings.posExchangeRateLabel}
+                      </span>
+                      <div className="text-right font-mono-num tabular-nums">
+                        <span className="text-xs text-slate-400 dark:text-[#6B7E74] mr-2 line-through">
+                          {formatRateNumber(settings.posExchangeRate ?? 4000)} ៛
+                        </span>
+                        <span className="text-sm font-bold text-[#0D5C3E] dark:text-[#34D399]">
+                          {formatRateNumber(pendingRateConfirm.posExchangeRate)} ៛
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {pendingRateConfirm.usdChanged && (
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-slate-600 dark:text-[#94A39B]">
+                        {t.settings.usdRateLabel}
+                      </span>
+                      <div className="text-right font-mono-num tabular-nums">
+                        <span className="text-xs text-slate-400 dark:text-[#6B7E74] mr-2 line-through">
+                          {formatRateNumber(settings.usdRate)} ៛
+                        </span>
+                        <span className="text-sm font-bold text-[#0D5C3E] dark:text-[#34D399]">
+                          {formatRateNumber(pendingRateConfirm.usdRate)} ៛
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-slate-200/70 dark:border-[#24352C] bg-slate-50/50 dark:bg-[#0D1411] flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={savingRates}
+                  onClick={() => setPendingRateConfirm(null)}
+                  className={OUTLINE_BTN_CLASS}
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingRates}
+                  onClick={() => void handleConfirmSaveRates()}
+                  className={PRIMARY_BTN_CLASS}
+                >
+                  {savingRates && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{isKm ? 'បញ្ជាក់ និងរក្សាទុក' : 'Confirm & Save'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 };
