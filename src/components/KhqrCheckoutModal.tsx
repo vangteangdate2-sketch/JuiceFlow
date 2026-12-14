@@ -164,7 +164,9 @@ export const KhqrCheckoutModal: React.FC<KhqrCheckoutModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="verify-bank-transfer-title"
-          className="w-full sm:max-w-[420px] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#111B16] border border-slate-200/90 dark:border-[#24352C] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          className={`w-full ${
+            shopQrImage && !verified ? 'sm:max-w-[680px]' : 'sm:max-w-[420px]'
+          } rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#111B16] border border-slate-200/90 dark:border-[#24352C] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]`}
         >
           {/* Minimalist Header */}
           <div className="px-5 pt-4 pb-3.5 border-b border-slate-100 dark:border-[#1E2D25] flex items-start justify-between gap-3">
@@ -224,56 +226,75 @@ export const KhqrCheckoutModal: React.FC<KhqrCheckoutModalProps> = ({
               </div>
             </div>
           ) : (
-            <div className="px-5 py-4 space-y-4 overflow-y-auto">
-              {/* Exact KHR & USD Total Due */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-[#24352C] bg-slate-50/70 dark:bg-[#0D1511] px-4 py-3.5 text-center">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-[#94A39B]">
-                  {t.sales.khqrTotalDue}
+            <div
+              className={`px-5 py-4 overflow-y-auto ${
+                shopQrImage
+                  ? 'grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch'
+                  : 'space-y-4'
+              }`}
+            >
+              {/* Left Side (Amount Due + Verification Checklist) */}
+              <div className={shopQrImage ? 'flex flex-col gap-3.5 min-w-0' : 'space-y-4'}>
+                {/* Exact KHR & USD Total Due */}
+                <div className="rounded-xl border border-slate-200/80 dark:border-[#24352C] bg-slate-50/70 dark:bg-[#0D1511] px-4 py-4 text-center">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-[#94A39B]">
+                    {t.sales.khqrTotalDue}
+                  </div>
+                  <div className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-[#F1F5F3] tabular-nums">
+                    {formatKhr(amountKhr)}
+                  </div>
+                  <div className="mt-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {formatUsd(amountUsd)}
+                  </div>
                 </div>
-                <div className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-[#F1F5F3] tabular-nums">
-                  {formatKhr(amountKhr)}
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  {formatUsd(amountUsd)}
+
+                {!shopQrImage && (
+                  <p className="text-xs text-center text-slate-500 dark:text-[#94A39B] px-2">
+                    {t.sales.khqrNoQrSaved}
+                  </p>
+                )}
+
+                {/* Compact 3-Point Counter Verification Checklist */}
+                <div
+                  className={`rounded-xl border border-slate-200/80 dark:border-[#24352C] bg-white dark:bg-[#14201A] px-4 py-3.5 ${
+                    shopQrImage ? 'flex-1 flex flex-col justify-center' : ''
+                  }`}
+                >
+                  <ol className="space-y-2.5">
+                    {checklistSteps.map((label, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-[#D5DFDA]"
+                      >
+                        <span className="w-5 h-5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold tabular-nums inline-flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="leading-snug">{label}</span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               </div>
 
-              {/* Optional Saved Static Shop Counter KHQR Image */}
-              {shopQrImage ? (
-                <div className="flex justify-center">
-                  <div className="p-2.5 rounded-2xl bg-white border border-slate-200/90 dark:border-[#24352C] shadow-xs">
+              {/* Right Side: Larger Equal-Sized Shop Counter KHQR Image */}
+              {shopQrImage && (
+                <div className="flex items-stretch min-w-0">
+                  <div className="w-full h-full min-h-[240px] p-3 rounded-2xl bg-white border border-slate-200/90 dark:border-[#24352C] shadow-xs flex items-center justify-center">
                     <img
                       src={shopQrImage}
                       alt={t.settings.shopQrTitle}
-                      className="w-48 h-48 sm:w-52 sm:h-52 object-contain rounded-lg"
+                      className="w-full h-full max-h-[300px] sm:max-h-[320px] aspect-square object-contain rounded-xl"
                     />
                   </div>
                 </div>
-              ) : (
-                <p className="text-xs text-center text-slate-500 dark:text-[#94A39B] px-2">
-                  {t.sales.khqrNoQrSaved}
-                </p>
               )}
 
-              {/* Compact 3-Point Counter Verification Checklist */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-[#24352C] bg-white dark:bg-[#14201A] px-4 py-3">
-                <ol className="space-y-2">
-                  {checklistSteps.map((label, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-[#D5DFDA]"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold tabular-nums inline-flex items-center justify-center shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span className="leading-snug">{label}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
               {errorMessage && (
-                <div className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+                <div
+                  className={`${
+                    shopQrImage ? 'sm:col-span-2 ' : ''
+                  }rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300`}
+                >
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{errorMessage}</span>
                 </div>
