@@ -55,7 +55,6 @@ import {
   getCategoriesForScope,
   getCategoryById,
   getCategoryDisplayName,
-  getProductTypeBadgeClass,
   resolveProductCategoryId,
   UNCATEGORIZED_ID,
 } from '../utils/categories';
@@ -66,6 +65,10 @@ import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import { CategoryFilterPills } from '../components/CategoryFilterPills';
 import { InfoHint } from '../components/InfoHint';
 import { FloatingActionBar } from '../components/FloatingActionBar';
+import {
+  isUncategorizedCategory,
+  QuickCategoryAssignPopover,
+} from '../components/QuickCategoryAssignPopover';
 import { useFilterVisibility } from '../hooks/useFilterVisibility';
 
 const VIEW_MODE_STORAGE_KEY = 'juiceflow_products_view_mode';
@@ -98,6 +101,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     ingredients,
     categories,
     barcodeRegistry,
+    addCategory,
+    assignItemCategory,
     saveProduct,
     deleteProduct,
     lookupBarcode,
@@ -244,7 +249,25 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [photoTargetProduct, setPhotoTargetProduct] = useState<Product | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const inlinePhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const { showUndoToast } = useUndoToast();
+  const { showNoticeToast, showUndoToast } = useUndoToast();
+
+  // Inline "+ Assign" category popover state
+  const [assignPopoverTarget, setAssignPopoverTarget] = useState<{
+    productId: string;
+    currentCategoryId: string;
+    anchorRect: DOMRect;
+  } | null>(null);
+
+  const openCategoryAssignPopover = (
+    productId: string,
+    currentCategoryId: string,
+    triggerEl: HTMLButtonElement
+  ) => {
+    const rect = triggerEl.getBoundingClientRect();
+    setAssignPopoverTarget((prev) =>
+      prev?.productId === productId ? null : { productId, currentCategoryId, anchorRect: rect }
+    );
+  };
 
   // Brief highlight for newly saved product without disturbing scroll position
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
@@ -1341,7 +1364,23 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         </h3>
                       </div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
-                        <span className="truncate">{getCategoryDisplayName(catItem, isKm)}</span>
+                        {isUncategorizedCategory(catItem) ? (
+                          <button
+                            type="button"
+                            data-category-assign-trigger="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openCategoryAssignPopover(product.id, catItem.id, e.currentTarget);
+                            }}
+                            className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                          >
+                            {t.common.assignCategory}
+                          </button>
+                        ) : (
+                          <span className="font-medium text-stone-700 dark:text-[#D5DFDA] truncate">
+                            {getCategoryDisplayName(catItem, isKm)}
+                          </span>
+                        )}
                         <span aria-hidden="true" className="shrink-0 text-stone-300 dark:text-[#344E41]">
                           ·
                         </span>
@@ -1412,8 +1451,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     <div
                       className={`grid items-center gap-5 px-6 py-3 border-b border-stone-200 dark:border-[#24352C] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-[#94A39B] bg-stone-50/75 dark:bg-[#18251F]/80 ${
                         selectMode
-                          ? 'grid-cols-[36px_115px_minmax(220px,2.2fr)_minmax(145px,1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
-                          : 'grid-cols-[115px_minmax(220px,2.2fr)_minmax(145px,1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
+                          ? 'grid-cols-[36px_115px_minmax(220px,2.2fr)_minmax(150px,1.1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
+                          : 'grid-cols-[115px_minmax(220px,2.2fr)_minmax(150px,1.1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
                       }`}
                     >
                       {selectMode && (
@@ -1451,7 +1490,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       <div>{t.common.date}</div>
                       <div>{isKm ? 'ផលិតផល / SKU' : 'Product / SKU'}</div>
                       <div className="whitespace-nowrap">
-                        {isKm ? 'ប្រភេទ · ក្រុម' : 'Type · Category'}
+                        {t.common.categoryAndType}
                       </div>
                       <div className="whitespace-nowrap">
                         {isKm ? 'ស្ថានភាព · ស្តុក' : 'Status · Stock'}
@@ -1529,8 +1568,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                             }}
                             className={`group/row grid items-center gap-5 px-6 py-4 transition-colors ${
                               selectMode
-                                ? 'cursor-pointer grid-cols-[36px_115px_minmax(220px,2.2fr)_minmax(145px,1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
-                                : 'grid-cols-[115px_minmax(220px,2.2fr)_minmax(145px,1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
+                                ? 'cursor-pointer grid-cols-[36px_115px_minmax(220px,2.2fr)_minmax(150px,1.1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
+                                : 'grid-cols-[115px_minmax(220px,2.2fr)_minmax(150px,1.1fr)_minmax(140px,1fr)_minmax(180px,1.2fr)_36px]'
                             } ${
                               isHighlighted
                                 ? 'bg-emerald-50 dark:bg-[#0D382B] ring-2 ring-inset ring-[#10B981]/60'
@@ -1636,28 +1675,32 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                               </div>
                             </div>
 
-                            {/* Col 3: Canonical Type Badge · Category */}
-                            <div className="min-w-0 text-xs">
-                              <div className="flex items-center gap-1.5 text-stone-600 dark:text-[#94A39B] min-w-0">
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium shrink-0 ${getProductTypeBadgeClass(
-                                    product.productType
-                                  )}`}
+                            {/* Col 3: Clean 2-Line Category & Type Stack (Zero Pill Boxes) */}
+                            <div className="min-w-0">
+                              {isUncategorizedCategory(catItem) ? (
+                                <button
+                                  type="button"
+                                  data-category-assign-trigger="true"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openCategoryAssignPopover(
+                                      product.id,
+                                      catItem.id,
+                                      e.currentTarget
+                                    );
+                                  }}
+                                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                                 >
-                                  {product.productType === 'PACKAGED' ? (
-                                    <Package className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                  ) : (
-                                    <CupSoda className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                  )}
-                                  <span>{t.productTypes[product.productType]}</span>
-                                </span>
-                                <span className="text-stone-300 dark:text-[#344E41] shrink-0" aria-hidden="true">
-                                  ·
-                                </span>
-                                <span className="text-stone-500 dark:text-[#94A39B] truncate">
+                                  {t.common.assignCategory}
+                                </button>
+                              ) : (
+                                <p className="text-xs font-medium text-stone-900 dark:text-[#F1F5F3] truncate">
                                   {getCategoryDisplayName(catItem, isKm)}
-                                </span>
-                              </div>
+                                </p>
+                              )}
+                              <p className="text-[11px] text-stone-500 dark:text-[#94A39B] mt-0.5 truncate">
+                                {t.productTypes[product.productType]}
+                              </p>
                             </div>
 
                             {/* Col 4: POS Visibility Toggle + Stock / Recipe Status */}
@@ -2016,23 +2059,27 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     >
                       {displayName}
                     </h3>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium shrink-0 ${getProductTypeBadgeClass(
-                          product.productType
-                        )}`}
-                      >
-                        {product.productType === 'PACKAGED' ? (
-                          <Package className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <CupSoda className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{t.productTypes[product.productType]}</span>
-                      </span>
-                      <span className="text-stone-300 dark:text-[#344E41] shrink-0" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="truncate">{getCategoryDisplayName(catItem, isKm)}</span>
+                    <div className="mt-1 min-w-0">
+                      {isUncategorizedCategory(catItem) ? (
+                        <button
+                          type="button"
+                          data-category-assign-trigger="true"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCategoryAssignPopover(product.id, catItem.id, e.currentTarget);
+                          }}
+                          className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          {t.common.assignCategory}
+                        </button>
+                      ) : (
+                        <p className="text-xs font-medium text-stone-900 dark:text-[#F1F5F3] truncate">
+                          {getCategoryDisplayName(catItem, isKm)}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-stone-500 dark:text-[#94A39B] mt-0.5 truncate">
+                        {t.productTypes[product.productType]}
+                      </p>
                     </div>
                   </div>
 
@@ -2756,6 +2803,64 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           </button>
         </div>
       )}
+
+      {/* Inline Category "+ Assign" Portaled Popover */}
+      <QuickCategoryAssignPopover
+        open={Boolean(assignPopoverTarget)}
+        anchorRect={assignPopoverTarget?.anchorRect ?? null}
+        categories={categories}
+        scope="product"
+        currentCategoryId={assignPopoverTarget?.currentCategoryId}
+        isKm={isKm}
+        newCategoryPlaceholder={t.common.newCategoryPlaceholder}
+        addNewCategoryLabel={t.common.addNewCategory}
+        saveLabel={t.common.save}
+        onClose={() => setAssignPopoverTarget(null)}
+        onAssign={async (categoryId) => {
+          if (!assignPopoverTarget) return;
+          const res = await assignItemCategory({
+            itemType: 'product',
+            itemId: assignPopoverTarget.productId,
+            categoryId,
+          });
+          if (!res.ok) {
+            setActionError(
+              res.error || (isKm ? 'មិនអាចប្តូរប្រភេទបានទេ។' : 'Could not update category.')
+            );
+            return;
+          }
+          triggerHighlightProduct(assignPopoverTarget.productId);
+          const nextCat = getCategoryById(categoryId, categories);
+          showNoticeToast({
+            message: isKm
+              ? `បានកំណត់ប្រភេទ "${getCategoryDisplayName(nextCat, true)}"`
+              : `Assigned to "${getCategoryDisplayName(nextCat, false)}"`,
+          });
+        }}
+        onCreateAndAssign={async (name) => {
+          if (!assignPopoverTarget) return { ok: false };
+          const created = await addCategory({ name, scope: 'product' });
+          if (!created.ok || !created.category) {
+            return { ok: false, error: created.error };
+          }
+          const assigned = await assignItemCategory({
+            itemType: 'product',
+            itemId: assignPopoverTarget.productId,
+            categoryId: created.category.id,
+            categoryName: created.category.name,
+          });
+          if (!assigned.ok) {
+            return { ok: false, error: assigned.error };
+          }
+          triggerHighlightProduct(assignPopoverTarget.productId);
+          showNoticeToast({
+            message: isKm
+              ? `បានបង្កើត និងកំណត់ប្រភេទ "${created.category.name}"`
+              : `Assigned to "${created.category.name}"`,
+          });
+          return { ok: true };
+        }}
+      />
 
       {/* Floating Add Product FAB + Scroll-to-Top Pill */}
       <FloatingActionBar

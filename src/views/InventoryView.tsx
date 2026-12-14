@@ -54,7 +54,6 @@ import {
   getCategoryById,
   getCategoryDisplayName,
   getCategoryDotClass,
-  getStockClassificationBadgeClass,
   resolveIngredientCategoryId,
   resolveProductCategoryId,
   UNCATEGORIZED_ID,
@@ -68,6 +67,10 @@ import { CategoryFilterPills } from '../components/CategoryFilterPills';
 import { FloatingActionBar } from '../components/FloatingActionBar';
 import { InfoHint } from '../components/InfoHint';
 import { ModalPortal } from '../components/ModalPortal';
+import {
+  isUncategorizedCategory,
+  QuickCategoryAssignPopover,
+} from '../components/QuickCategoryAssignPopover';
 
 const NEW_CATEGORY_OPTION_VALUE = '__new_category__';
 
@@ -156,6 +159,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     saveIngredient,
     deleteIngredient,
     addCategory,
+    assignItemCategory,
     recordStockPurchase,
     recordOpeningStock,
     recordStockCount,
@@ -170,6 +174,21 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const ingNameInputRef = useRef<HTMLInputElement | null>(null);
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+
+  // Inline "+ Assign" category popover state
+  const [assignPopoverTarget, setAssignPopoverTarget] = useState<{
+    item: UnifiedStockItem;
+    anchorRect: DOMRect;
+  } | null>(null);
+
+  const openCategoryAssignPopover = (item: UnifiedStockItem, triggerEl: HTMLButtonElement) => {
+    const rect = triggerEl.getBoundingClientRect();
+    setAssignPopoverTarget((prev) =>
+      prev && prev.item.id === item.id && prev.item.tier === item.tier
+        ? null
+        : { item, anchorRect: rect }
+    );
+  };
 
   // Floating row action menu state (matches ProductsView)
   const [openMenuRowKey, setOpenMenuRowKey] = useState<string | null>(null);
@@ -838,19 +857,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       const itemLabel = getLocalizedName(item.name, item.nameVi);
 
       if (item.sourceIngredient) {
-        const ing = item.sourceIngredient;
-        const res = await saveIngredient({
-          id: ing.id,
-          name: ing.name,
-          nameVi: ing.nameVi,
+        const res = await assignItemCategory({
+          itemType: 'ingredient',
+          itemId: item.sourceIngredient.id,
           categoryId: nextCategoryId,
-          barcode: ing.barcode,
-          unit: ing.unit,
-          stockQty: ing.stockQty,
-          reorderLevel: ing.reorderLevel,
-          unitCostKhr: ing.unitCostKhr,
-          supplier: ing.supplier,
-          updatedAt: ing.updatedAt,
         });
         if (!res.ok) {
           showNotice(
@@ -860,34 +870,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           return;
         }
       } else if (item.sourceProduct) {
-        const prod = item.sourceProduct;
-        const res = await saveProduct({
-          id: prod.id,
-          name: prod.name,
-          nameVi: prod.nameVi,
-          brand: prod.brand,
-          netSizeValue: prod.netSizeValue,
-          netSizeUnit: prod.netSizeUnit,
-          productType: prod.productType,
-          category: nextCategoryId,
+        const res = await assignItemCategory({
+          itemType: 'product',
+          itemId: item.sourceProduct.id,
           categoryId: nextCategoryId,
-          priceKhr: prod.priceKhr,
-          costPriceKhr: prod.costPriceKhr,
-          markupPercent: prod.markupPercent,
-          manualPriceOverride: prod.manualPriceOverride,
-          allowSingleUnitSale: prod.allowSingleUnitSale,
-          imageUrl: prod.imageUrl,
-          active: prod.active,
-          barcode: prod.barcode,
-          packSizes: prod.packSizes,
-          packagingBarcodes: prod.packagingBarcodes,
-          stockQty: prod.stockQty,
-          reorderLevel: prod.reorderLevel,
-          unit: prod.productType === 'PACKAGED' ? 'pcs' : prod.unit,
-          supplier: prod.supplier,
-          recipe: prod.recipe,
-          recipeVersion: prod.recipeVersion,
-          variants: prod.variants,
         });
         if (!res.ok) {
           showNotice(
@@ -1288,18 +1274,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const getTierMeta = (tier: StockClassification) => {
     if (tier === 'ingredient') {
       return {
-        label: isKm ? 'វត្ថុធាតុដើម' : 'Raw Ingredients',
-        badgeClass: getStockClassificationBadgeClass('ingredient'),
-        icon: Wheat,
+        label: t.stockTiers.ingredientSingular,
         hintText: isKm
           ? 'វាស់តាមទម្ងន់ ឬមាឌ។ កាត់ស្តុកដោយស្វ័យប្រវត្តិតាមរូបមន្ត ពេលលក់ទំនិញធ្វើតាមការកុម្ម៉ង់លើ POS។'
           : 'Measured by weight or volume. Automatically deducted via recipe on Made-to-Order POS sales.',
       };
     }
     return {
-      label: isKm ? 'ទំនិញវេចខ្ចប់ស្រាប់' : 'Retail Packaged',
-      badgeClass: getStockClassificationBadgeClass('packaged'),
-      icon: Package,
+      label: t.stockTiers.packaged,
       hintText: isKm
         ? 'ដប កំប៉ុង និងនំចំណី គ្រប់គ្រងតាមឯកតា ឬកេស។ កាត់ស្តុកដោយផ្ទាល់ពេលគិតប្រាក់លើ POS។'
         : 'Bottles, cans, and snacks tracked by unit or carton count. Deducted directly at POS checkout.',
@@ -2034,7 +2016,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ? baseScopeCategories
                       : [catItem, ...baseScopeCategories];
 
-                    const TierIcon = tierMeta.icon;
                     const packUnitDetail = item.packSummary
                       ? `${item.packSummary} (${item.unit})`
                       : item.unit;
@@ -2144,22 +2125,31 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               <h3 className="text-sm sm:text-[15px] font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
                                 {getLocalizedName(item.name, item.nameVi)}
                               </h3>
-                              <div className="mt-1 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
-                                <span
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium shrink-0 ${tierMeta.badgeClass}`}
-                                >
-                                  <TierIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                  <span>{tierMeta.label}</span>
-                                </span>
+                              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
+                                {isUncategorizedCategory(catItem) ? (
+                                  <button
+                                    type="button"
+                                    data-category-assign-trigger="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openCategoryAssignPopover(item, e.currentTarget);
+                                    }}
+                                    className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                                  >
+                                    {t.common.assignCategory}
+                                  </button>
+                                ) : (
+                                  <span className="font-medium text-stone-700 dark:text-[#D5DFDA] truncate">
+                                    {getCategoryDisplayName(catItem, isKm)}
+                                  </span>
+                                )}
                                 <span
                                   aria-hidden="true"
                                   className="text-stone-300 dark:text-[#344B3F] shrink-0"
                                 >
                                   ·
                                 </span>
-                                <span className="truncate">
-                                  {getCategoryDisplayName(catItem, isKm)}
-                                </span>
+                                <span className="truncate">{tierMeta.label}</span>
                               </div>
                             </div>
                           </div>
@@ -3661,6 +3651,71 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </button>
         </div>
       )}
+
+      {/* Inline Category "+ Assign" Portaled Popover */}
+      <QuickCategoryAssignPopover
+        open={Boolean(assignPopoverTarget)}
+        anchorRect={assignPopoverTarget?.anchorRect ?? null}
+        categories={categories}
+        scope={assignPopoverTarget?.item.tier === 'ingredient' ? 'inventory' : 'product'}
+        currentCategoryId={assignPopoverTarget?.item.categoryId}
+        isKm={isKm}
+        newCategoryPlaceholder={t.common.newCategoryPlaceholder}
+        addNewCategoryLabel={t.common.addNewCategory}
+        saveLabel={t.common.save}
+        onClose={() => setAssignPopoverTarget(null)}
+        onAssign={async (categoryId) => {
+          if (!assignPopoverTarget) return;
+          const { item } = assignPopoverTarget;
+          const res = await assignItemCategory({
+            itemType: item.tier === 'ingredient' ? 'ingredient' : 'product',
+            itemId: item.id,
+            categoryId,
+          });
+          if (!res.ok) {
+            showNotice(
+              'err',
+              res.error || (isKm ? 'មិនអាចប្តូរប្រភេទបានទេ។' : 'Could not update category.')
+            );
+            return;
+          }
+          triggerHighlightItem(item.id);
+          const nextCat = getCategoryById(categoryId, categories);
+          const itemLabel = getLocalizedName(item.name, item.nameVi);
+          const nextCatName = getCategoryDisplayName(nextCat, isKm);
+          showNoticeToast({
+            message: isKm
+              ? `បានផ្លាស់ប្តូរ "${itemLabel}" ទៅ ${nextCatName}`
+              : `Moved "${itemLabel}" to ${nextCatName}`,
+          });
+        }}
+        onCreateAndAssign={async (name) => {
+          if (!assignPopoverTarget) return { ok: false };
+          const { item } = assignPopoverTarget;
+          const scope = item.tier === 'ingredient' ? 'inventory' : 'product';
+          const created = await addCategory({ name, scope });
+          if (!created.ok || !created.category) {
+            return { ok: false, error: created.error };
+          }
+          const assigned = await assignItemCategory({
+            itemType: item.tier === 'ingredient' ? 'ingredient' : 'product',
+            itemId: item.id,
+            categoryId: created.category.id,
+            categoryName: created.category.name,
+          });
+          if (!assigned.ok) {
+            return { ok: false, error: assigned.error };
+          }
+          triggerHighlightItem(item.id);
+          const itemLabel = getLocalizedName(item.name, item.nameVi);
+          showNoticeToast({
+            message: isKm
+              ? `បានផ្លាស់ប្តូរ "${itemLabel}" ទៅ ${created.category.name}`
+              : `Moved "${itemLabel}" to ${created.category.name}`,
+          });
+          return { ok: true };
+        }}
+      />
 
       {/* Bottom-Right Floating Action Button + Scroll-to-Top Pill */}
       <FloatingActionBar

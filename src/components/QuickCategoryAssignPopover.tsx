@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, Plus } from 'lucide-react';
-import type { CategoryItem, CategoryScope } from '../types';
+import type { CategoryItem } from '../types';
 import {
   getCategoriesForScope,
   getCategoryDisplayName,
@@ -12,7 +12,7 @@ export interface QuickCategoryAssignPopoverProps {
   open: boolean;
   anchorRect: DOMRect | null;
   categories: CategoryItem[];
-  scope: CategoryScope;
+  scope: 'inventory' | 'product';
   currentCategoryId?: string;
   isKm: boolean;
   newCategoryPlaceholder: string;
