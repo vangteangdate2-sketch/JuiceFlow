@@ -2095,67 +2095,41 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             )}
                           </div>
 
-                          {/* Column 2: Item Identity (Expand Chevron tucked cleanly beside item name) */}
-                          <div className="min-w-0 flex items-center gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedRowKey((prev) => (prev === rowKey ? null : rowKey))
-                              }
-                              aria-expanded={isExpanded}
-                              aria-label={
-                                isExpanded
-                                  ? isKm
-                                    ? 'បង្រួមព័ត៌មានលម្អិត'
-                                    : 'Collapse details'
-                                  : isKm
-                                    ? 'ពង្រីកព័ត៌មានលម្អិត'
-                                    : 'Expand details'
-                              }
-                              className="w-8 h-8 -ml-1 inline-flex items-center justify-center rounded-lg text-stone-400 dark:text-[#94A39B] hover:text-stone-700 dark:hover:text-[#F1F5F3] hover:bg-stone-200/60 dark:hover:bg-[#1F3028] transition-colors shrink-0"
-                            >
-                              <ChevronDown
-                                className={`w-4 h-4 transition-transform duration-150 ${
-                                  isExpanded ? 'rotate-180' : ''
-                                }`}
-                              />
-                            </button>
-
-                            <div className="min-w-0 flex-1">
-                              <h3 className="text-sm sm:text-[15px] font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
-                                {getLocalizedName(item.name, item.nameVi)}
-                              </h3>
-                              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
-                                {isUncategorizedCategory(catItem) ? (
-                                  <button
-                                    type="button"
-                                    data-category-assign-trigger="true"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openCategoryAssignPopover(item, e.currentTarget);
-                                    }}
-                                    className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
-                                  >
-                                    {t.common.assignCategory}
-                                  </button>
-                                ) : (
-                                  <span className="font-medium text-stone-700 dark:text-[#D5DFDA] truncate">
-                                    {getCategoryDisplayName(catItem, isKm)}
-                                  </span>
-                                )}
-                                <span
-                                  aria-hidden="true"
-                                  className="text-stone-300 dark:text-[#344B3F] shrink-0"
+                          {/* Column 2: Item Identity (Row click expands details) */}
+                          <div className="min-w-0">
+                            <h3 className="text-sm sm:text-[15px] font-semibold text-stone-900 dark:text-[#F1F5F3] truncate">
+                              {getLocalizedName(item.name, item.nameVi)}
+                            </h3>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-[#94A39B] min-w-0">
+                              {isUncategorizedCategory(catItem) ? (
+                                <button
+                                  type="button"
+                                  data-category-assign-trigger="true"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openCategoryAssignPopover(item, e.currentTarget);
+                                  }}
+                                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
                                 >
-                                  ·
+                                  {t.common.assignCategory}
+                                </button>
+                              ) : (
+                                <span className="font-medium text-stone-700 dark:text-[#D5DFDA] truncate">
+                                  {getCategoryDisplayName(catItem, isKm)}
                                 </span>
-                                <span className="truncate">{tierMeta.label}</span>
-                              </div>
+                              )}
+                              <span
+                                aria-hidden="true"
+                                className="text-stone-300 dark:text-[#344B3F] shrink-0"
+                              >
+                                ·
+                              </span>
+                              <span className="truncate">{tierMeta.label}</span>
                             </div>
                           </div>
 
-                          {/* Column 2: Cost & Value */}
-                          <div className="min-w-0 pl-9 lg:pl-0 flex items-baseline justify-between lg:block gap-3">
+                          {/* Column 3: Cost & Value */}
+                          <div className="min-w-0 flex items-baseline justify-between lg:block gap-3">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span
                                 className={`font-mono-num text-xs whitespace-nowrap ${
@@ -2182,8 +2156,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             </p>
                           </div>
 
-                          {/* Column 3: Stock Health & Bar */}
-                          <div className="min-w-0 pl-9 lg:pl-0 space-y-1.5">
+                          {/* Column 4: Stock Health & Bar */}
+                          <div className="min-w-0 space-y-1.5">
                             {(() => {
                               const stockDisplay =
                                 item.tier === 'packaged' && (item.target.packSizes?.length ?? 0) > 0
@@ -2235,7 +2209,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           </div>
 
                           {/* Column 5: Restock Primary Action + Compact 40x40 MoreVertical Menu Trigger */}
-                          <div className="pl-9 lg:pl-0 flex items-center justify-end gap-1.5 shrink-0">
+                          <div className="flex items-center justify-end gap-1.5 shrink-0">
                             <button
                               type="button"
                               onClick={() => openQuickRestockForItem(item)}
@@ -2271,7 +2245,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
                         {/* Expandable Detail Bar (Full Metadata + Inline Category Selector) */}
                         {isExpanded && (
-                          <div className="px-4 sm:px-5 lg:pl-14 py-3.5 bg-stone-50/85 dark:bg-[#0F1814]/85 border-t border-stone-100 dark:border-[#1F3028] animate-drawer-in">
+                          <div className="px-4 sm:px-5 lg:px-6 py-3.5 bg-stone-50/85 dark:bg-[#0F1814]/85 border-t border-stone-100 dark:border-[#1F3028] animate-drawer-in">
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-start lg:items-center text-xs">
                               <div className="min-w-0">
                                 <p className="text-[11px] font-medium text-stone-500 dark:text-[#94A39B]">
