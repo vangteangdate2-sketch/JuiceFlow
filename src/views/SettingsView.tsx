@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronDown,
   Copy,
   Download,
   Droplets,
@@ -52,6 +51,7 @@ import { FIREBASE_PROJECT_ID } from '../lib/firebase';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { CategoryColorPickerDropdown } from '../components/CategoryColorPickerDropdown';
+import { CategoryScopeDropdown } from '../components/CategoryScopeDropdown';
 import { ModalPortal } from '../components/ModalPortal';
 import {
   addCashPreset,
@@ -1635,20 +1635,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="relative sm:w-auto shrink-0">
-              <select
+            <div className="sm:w-auto shrink-0">
+              <CategoryScopeDropdown
                 value={newCategoryScope}
-                onChange={(e) => setNewCategoryScope(e.target.value as CategoryScope)}
-                aria-label={isKm ? 'វិសាលភាពប្រភេទ' : 'Category scope'}
-                className={`${INPUT_CLASS} appearance-none pr-9 sm:w-auto`}
-              >
-                <option value="product">{isKm ? 'ផលិតផល និង POS' : 'Products & POS'}</option>
-                <option value="inventory">{isKm ? 'ស្តុកទំនិញ' : 'Inventory'}</option>
-                <option value="both">{isKm ? 'ទាំងពីរ' : 'Both'}</option>
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-emerald-400/60"
+                onChange={setNewCategoryScope}
+                isKm={isKm}
+                disabled={catBusy}
               />
             </div>
             <div className="sm:w-auto shrink-0">
