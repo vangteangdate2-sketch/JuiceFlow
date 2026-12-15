@@ -279,11 +279,11 @@ export const KhqrCheckoutModal: React.FC<KhqrCheckoutModalProps> = ({
               {/* Right Side: Larger Equal-Sized Shop Counter KHQR Image */}
               {shopQrImage && (
                 <div className="flex items-stretch min-w-0">
-                  <div className="w-full h-full min-h-[240px] p-3 rounded-2xl bg-white border border-slate-200/90 dark:border-[#24352C] shadow-xs flex items-center justify-center">
+                  <div className="w-full h-full min-h-[280px] sm:min-h-[312px] rounded-2xl overflow-hidden border border-slate-200/90 dark:border-[#24352C] shadow-xs flex items-center justify-center">
                     <img
                       src={shopQrImage}
                       alt={t.settings.shopQrTitle}
-                      className="w-full h-full max-h-[300px] sm:max-h-[320px] aspect-square object-contain rounded-xl"
+                      className="w-full h-full object-cover object-center block"
                     />
                   </div>
                 </div>

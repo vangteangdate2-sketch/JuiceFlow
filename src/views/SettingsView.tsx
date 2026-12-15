@@ -2185,7 +2185,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
-              <div className="relative flex-1 sm:w-44">
+              <div className="relative flex-1 sm:w-56">
                 <input
                   id="settings-backup-pin"
                   type={showPin ? 'text' : 'password'}
@@ -2195,7 +2195,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder={t.settings.pinPlaceholder}
-                  className={`${INPUT_CLASS} pr-11 font-mono-num tracking-widest`}
+                  className={`${INPUT_CLASS} pr-11 font-mono-num tracking-widest placeholder:text-base placeholder:tracking-normal`}
                 />
                 <button
                   type="button"
