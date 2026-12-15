@@ -62,19 +62,19 @@ export const CategoryColorPickerDropdown: React.FC<CategoryColorPickerDropdownPr
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full h-11 px-3 inline-flex items-center justify-between gap-2 text-sm border border-stone-200 dark:border-[#24352C] rounded-lg bg-white dark:bg-[#18251F] text-stone-900 dark:text-[#F1F5F3] hover:border-stone-300 dark:hover:border-[#344E41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5C3E] dark:focus-visible:ring-[#10B981] disabled:opacity-50 transition-colors"
+        className="w-full h-11 px-3.5 inline-flex items-center justify-between gap-2.5 text-sm border border-slate-200/80 dark:border-emerald-950/70 rounded-xl bg-slate-50/70 dark:bg-[#0b130f]/80 text-slate-900 dark:text-[#F1F5F3] hover:border-slate-300 dark:hover:border-emerald-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D5C3E]/25 dark:focus-visible:ring-emerald-400/25 focus-visible:border-[#0D5C3E] dark:focus-visible:border-emerald-500 disabled:opacity-50 transition-colors whitespace-nowrap"
       >
-        <span className="inline-flex items-center gap-2 min-w-0">
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
           <span
             className={`w-3 h-3 rounded-full shrink-0 ${getCategoryDotClass(selectedOption.key)}`}
             aria-hidden="true"
           />
-          <span className="truncate font-medium text-xs sm:text-sm">
+          <span className="font-medium text-sm whitespace-nowrap">
             {isKm ? selectedOption.labelKm : selectedOption.label}
           </span>
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-stone-400 dark:text-[#94A39B] shrink-0 transition-transform duration-150 ${
+          className={`w-4 h-4 text-slate-400 dark:text-emerald-400/60 shrink-0 transition-transform duration-150 ${
             open ? 'rotate-180' : ''
           }`}
         />

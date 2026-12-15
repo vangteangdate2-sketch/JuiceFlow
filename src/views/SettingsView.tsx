@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
   Download,
   Droplets,
@@ -1624,8 +1625,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       >
         {/* Add Category Inline Form */}
         <form onSubmit={handleAddCategory} className="p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-            <div className="flex-1 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2.5">
+            <div className="flex-1 min-w-[170px]">
               <input
                 type="text"
                 value={newCategoryName}
@@ -1634,19 +1635,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="sm:w-36 shrink-0">
+            <div className="relative sm:w-auto shrink-0">
               <select
                 value={newCategoryScope}
                 onChange={(e) => setNewCategoryScope(e.target.value as CategoryScope)}
                 aria-label={isKm ? 'វិសាលភាពប្រភេទ' : 'Category scope'}
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} appearance-none pr-9 sm:w-auto`}
               >
                 <option value="product">{isKm ? 'ផលិតផល និង POS' : 'Products & POS'}</option>
                 <option value="inventory">{isKm ? 'ស្តុកទំនិញ' : 'Inventory'}</option>
                 <option value="both">{isKm ? 'ទាំងពីរ' : 'Both'}</option>
               </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-emerald-400/60"
+              />
             </div>
-            <div className="sm:w-40 shrink-0">
+            <div className="sm:w-auto shrink-0">
               <CategoryColorPickerDropdown
                 value={newCategoryColor}
                 onChange={setNewCategoryColor}
@@ -1658,7 +1663,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="submit"
                 disabled={!newCategoryName.trim() || catBusy}
-                className="w-full sm:w-auto h-11 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold border border-slate-200/80 dark:border-emerald-950/70 bg-white dark:bg-[#15221c] text-slate-700 dark:text-[#D5DFDA] hover:bg-slate-50 dark:hover:bg-[#1b2b24] hover:text-slate-950 dark:hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto h-11 px-4 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold border border-slate-200/80 dark:border-emerald-950/70 bg-white dark:bg-[#15221c] text-slate-700 dark:text-[#D5DFDA] hover:bg-slate-50 dark:hover:bg-[#1b2b24] hover:text-slate-950 dark:hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t.common.add}</span>
